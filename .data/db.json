@@ -1,0 +1,228 @@
+{
+  "products": [
+    {
+      "id": "prod-tuna",
+      "name": "Fresh Yellowfin Tuna",
+      "description": "Caught daily in the deep waters of the Bay of Bengal. Rich in flavor, perfect for steaks or sashimi.",
+      "pricePerKg": 24.5,
+      "stockKg": 45,
+      "isInStock": true,
+      "isTodaysSpecial": false,
+      "image": "/images/tuna.png"
+    },
+    {
+      "id": "prod-salmon",
+      "name": "Atlantic Salmon Fillet",
+      "description": "Sashimi-grade, skin-on fresh salmon fillet. High omega-3 content for a healthy meal.",
+      "pricePerKg": 19.99,
+      "stockKg": 30,
+      "isInStock": true,
+      "isTodaysSpecial": true,
+      "image": "/images/salmon.png"
+    },
+    {
+      "id": "prod-snapper",
+      "name": "Red Snapper",
+      "description": "Whole red snapper. Sweet, mild flavor with firm texture. Great for grilling or curry.",
+      "pricePerKg": 14.5,
+      "stockKg": 20,
+      "isInStock": true,
+      "isTodaysSpecial": false,
+      "image": "/images/snapper.png"
+    },
+    {
+      "id": "prod-prawns",
+      "name": "Jumbo Tiger Prawns",
+      "description": "Freshly harvested prawns, sweet and crunchy. Ideal for butter garlic or Vizag-style masala.",
+      "pricePerKg": 28,
+      "stockKg": 15,
+      "isInStock": true,
+      "isTodaysSpecial": false,
+      "image": "/images/prawns.png"
+    },
+    {
+      "id": "prod-cod",
+      "name": "Pacific Cod Fillet",
+      "description": "Flaky white fish with a mild, clean flavor profile. Sourced sustainably, perfect for frying.",
+      "pricePerKg": 16.5,
+      "stockKg": 25,
+      "isInStock": true,
+      "isTodaysSpecial": false,
+      "image": "/images/cod.png"
+    }
+  ],
+  "orders": [],
+  "deliveryAreas": [
+    {
+      "name": "Jaalari Peta / Waltair Depot (Base)",
+      "distanceKm": 0,
+      "fee": 0
+    },
+    {
+      "name": "Lawson's Bay Colony",
+      "distanceKm": 2,
+      "fee": 20
+    },
+    {
+      "name": "Pedda Waltair / AU Campus",
+      "distanceKm": 2.5,
+      "fee": 25
+    },
+    {
+      "name": "Beach Road / Pandurangapuram",
+      "distanceKm": 3,
+      "fee": 30
+    },
+    {
+      "name": "Siripuram",
+      "distanceKm": 3.5,
+      "fee": 35
+    },
+    {
+      "name": "RK Beach / Park Hotel Area",
+      "distanceKm": 3.5,
+      "fee": 35
+    },
+    {
+      "name": "MVP Colony",
+      "distanceKm": 4,
+      "fee": 40
+    },
+    {
+      "name": "Maharanipeta (KGH Area)",
+      "distanceKm": 4.5,
+      "fee": 45
+    },
+    {
+      "name": "CBM Compound",
+      "distanceKm": 4.5,
+      "fee": 45
+    },
+    {
+      "name": "Jagadamba Junction",
+      "distanceKm": 5,
+      "fee": 50
+    },
+    {
+      "name": "Dwaraka Nagar (RTC Complex)",
+      "distanceKm": 5.5,
+      "fee": 55
+    },
+    {
+      "name": "Seethammadhara",
+      "distanceKm": 6,
+      "fee": 60
+    },
+    {
+      "name": "Maddilapalem",
+      "distanceKm": 6,
+      "fee": 60
+    },
+    {
+      "name": "Isukathota",
+      "distanceKm": 6.5,
+      "fee": 65
+    },
+    {
+      "name": "Old Town / One Town",
+      "distanceKm": 7,
+      "fee": 70
+    },
+    {
+      "name": "Akkayyapalem",
+      "distanceKm": 7.5,
+      "fee": 75
+    },
+    {
+      "name": "Dondaparthy / Railway Station",
+      "distanceKm": 7.5,
+      "fee": 75
+    },
+    {
+      "name": "Hanumanthawaka Junction",
+      "distanceKm": 7.5,
+      "fee": 75
+    },
+    {
+      "name": "Arilova / Health City",
+      "distanceKm": 9,
+      "fee": 90
+    },
+    {
+      "name": "Yendada",
+      "distanceKm": 10,
+      "fee": 100
+    },
+    {
+      "name": "Rushikonda / IT Hill",
+      "distanceKm": 12,
+      "fee": 120
+    },
+    {
+      "name": "NAD Junction",
+      "distanceKm": 12,
+      "fee": 120
+    },
+    {
+      "name": "Gopalapatnam",
+      "distanceKm": 14,
+      "fee": 140
+    },
+    {
+      "name": "Madhurawada",
+      "distanceKm": 14,
+      "fee": 140
+    },
+    {
+      "name": "Simhachalam",
+      "distanceKm": 16,
+      "fee": 160
+    },
+    {
+      "name": "Kommadi Junction",
+      "distanceKm": 16,
+      "fee": 160
+    },
+    {
+      "name": "Gajuwaka / BHPV",
+      "distanceKm": 16,
+      "fee": 160
+    },
+    {
+      "name": "Pendurthi",
+      "distanceKm": 19,
+      "fee": 190
+    },
+    {
+      "name": "Kurmannapalem / Steel Plant",
+      "distanceKm": 22,
+      "fee": 220
+    },
+    {
+      "name": "Duvvada Area",
+      "distanceKm": 24,
+      "fee": 240
+    },
+    {
+      "name": "Bheemunipatnam (Bheemili)",
+      "distanceKm": 26,
+      "fee": 260
+    },
+    {
+      "name": "Anakapalle",
+      "distanceKm": 40,
+      "fee": 400
+    }
+  ],
+  "pricingConfig": {
+    "portName": "Jaalari Peta, Visakhapatnam",
+    "baseKm": 1,
+    "baseFee": 0,
+    "perKmFee": 10,
+    "minimumOrderValueFreeDelivery": 1500,
+    "weightSlabKg": 2,
+    "cuttingFeePerSlab": 20,
+    "packagingIceFeePerSlab": 40,
+    "packagingNormalFeePerSlab": 20
+  }
+}
