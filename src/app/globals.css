@@ -1903,6 +1903,7 @@ img {
   border-top: 1px solid rgba(2, 119, 189, 0.15);
   padding: var(--space-3xl) var(--space-xl) var(--space-xl);
   color: #c5ddf0;
+  overflow: hidden;
 }
 
 .footer-content {
@@ -1912,6 +1913,11 @@ img {
   grid-template-columns: 2fr 1fr;
   gap: var(--space-3xl);
   margin-bottom: var(--space-3xl);
+}
+
+.footer-brand,
+.footer-section {
+  min-width: 0;
 }
 
 .footer-brand h3 {
@@ -1935,6 +1941,7 @@ img {
   align-items: center;
   gap: var(--space-sm);
   margin-bottom: var(--space-md);
+  flex-wrap: wrap;
 }
 
 .footer-logo-img {
@@ -1964,6 +1971,8 @@ img {
   font-size: 0.9rem;
   line-height: 1.6;
   margin-bottom: var(--space-lg);
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .footer-section h4 {
@@ -1986,6 +1995,8 @@ img {
   color: #8fb8d9;
   font-size: 0.9rem;
   transition: color var(--transition-fast);
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .footer-section ul li a:hover {
@@ -2166,24 +2177,24 @@ img {
     grid-template-columns: 1fr;
   }
 
-  /* Footer matching laptop layout (2 columns side-by-side) */
+  /* Clean non-overlapping responsive footer */
   .footer-content {
-    grid-template-columns: 2fr 1fr;
-    gap: var(--space-lg);
+    grid-template-columns: 1fr;
+    gap: var(--space-xl);
   }
 
   .footer-brand p {
-    font-size: 0.8rem;
-    line-height: 1.45;
+    font-size: 0.85rem;
+    line-height: 1.5;
   }
 
   .footer-bottom {
-    flex-direction: row;
-    justify-content: space-between;
+    flex-direction: column;
+    justify-content: center;
     align-items: center;
     gap: var(--space-sm);
-    text-align: left;
-    font-size: 0.75rem;
+    text-align: center;
+    font-size: 0.78rem;
   }
 
   .special-info h3 {
