@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import {
   Product,
@@ -45,6 +45,23 @@ export default function HomePage() {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [deliveryAreas, setDeliveryAreas] = useState<DeliveryArea[]>(DELIVERY_AREAS);
   const [selectedArea, setSelectedArea] = useState<DeliveryArea>(DELIVERY_AREAS[0]);
+  const [areaSearchTerm, setAreaSearchTerm] = useState("");
+  const [isAreaDropdownOpen, setIsAreaDropdownOpen] = useState(false);
+  const [customAreaName, setCustomAreaName] = useState("");
+  const areaSelectRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (areaSelectRef.current && !areaSelectRef.current.contains(event.target as Node)) {
+        setIsAreaDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; show: boolean }>({ message: "", show: false });
@@ -209,7 +226,13 @@ export default function HomePage() {
       if (resZones && resZones.ok) {
         const dataZones = await resZones.json();
         if (dataZones.areas && Array.isArray(dataZones.areas) && dataZones.areas.length > 0) {
-          setDeliveryAreas(dataZones.areas);
+          const hasOthers = dataZones.areas.some((a: DeliveryArea) =>
+            a.name.toLowerCase().includes("others")
+          );
+          const areasWithOthers = hasOthers
+            ? dataZones.areas
+            : [...dataZones.areas, { name: "Others / Custom Area", distanceKm: 0, fee: 0 }];
+          setDeliveryAreas(areasWithOthers);
         }
         if (dataZones.config) {
           setPricingConfig(dataZones.config);
@@ -1005,23 +1028,165 @@ export default function HomePage() {
 
         {cart.length > 0 && (
           <div className="cart-footer">
-            {/* Delivery Area Selector */}
-            <div className="delivery-area-select">
-              <label htmlFor="delivery-area">Delivery Area</label>
-              <select
-                id="delivery-area"
-                value={selectedArea.name}
-                onChange={(e) => {
-                  const area = deliveryAreas.find((a) => a.name === e.target.value);
-                  if (area) setSelectedArea(area);
-                }}
-              >
-                {deliveryAreas.map((area) => (
-                  <option key={area.name} value={area.name}>
-                    {area.name} — {area.distanceKm} km — {formatINR(area.fee)}
-                  </option>
-                ))}
-              </select>
+            {/* Delivery Area Searchable Selector */}
+            <div className="delivery-area-select" ref={areaSelectRef}>
+              <label htmlFor="delivery-area-input">
+                Delivery Area <span style={{ color: "#ef4444" }}>*</span>
+              </label>
+              <div className="searchable-area-input-wrapper">
+                <span className="search-area-icon">📍</span>
+                <input
+                  id="delivery-area-input"
+                  type="text"
+                  className="searchable-area-input"
+                  placeholder="Type to search area (e.g. MVP, Siripuram)..."
+                  value={isAreaDropdownOpen ? areaSearchTerm : selectedArea.name}
+                  onChange={(e) => {
+                    setAreaSearchTerm(e.target.value);
+                    if (!isAreaDropdownOpen) setIsAreaDropdownOpen(true);
+                  }}
+                  onFocus={() => {
+                    setAreaSearchTerm("");
+                    setIsAreaDropdownOpen(true);
+                  }}
+                  autoComplete="off"
+                />
+                {isAreaDropdownOpen && (
+                  <button
+                    type="button"
+                    className="clear-area-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAreaSearchTerm("");
+                    }}
+                    title="Clear search"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* Dropdown Options List */}
+              {isAreaDropdownOpen && (
+                <div className="area-dropdown-list">
+                  {(() => {
+                    const query = areaSearchTerm.trim().toLowerCase();
+                    const filtered = deliveryAreas.filter(
+                      (area) =>
+                        area.name.toLowerCase().includes(query) ||
+                        area.name.toLowerCase().includes("others")
+                    );
+
+                    const exactMatch = deliveryAreas.some(
+                      (a) => a.name.toLowerCase() === query
+                    );
+
+                    const othersArea = deliveryAreas.find((a) =>
+                      a.name.toLowerCase().includes("others")
+                    ) || { name: "Others / Custom Area", distanceKm: 0, fee: 0 };
+
+                    return (
+                      <>
+                        {query.length > 0 && !exactMatch && !query.includes("other") && (
+                          <div
+                            className="area-dropdown-item others-option"
+                            onClick={() => {
+                              const customObj: DeliveryArea = {
+                                name: `Others (${areaSearchTerm.trim()})`,
+                                distanceKm: 0,
+                                fee: 0,
+                              };
+                              setSelectedArea(customObj);
+                              setCustomAreaName(areaSearchTerm.trim());
+                              setIsAreaDropdownOpen(false);
+                            }}
+                          >
+                            <span>➕ Use &quot;{areaSearchTerm.trim()}&quot; as Custom Area</span>
+                            <span style={{ fontSize: "0.75rem", opacity: 0.85 }}>------</span>
+                          </div>
+                        )}
+
+                        {filtered.length > 0 ? (
+                          filtered.map((area) => (
+                            <div
+                              key={area.name}
+                              className={`area-dropdown-item ${
+                                selectedArea.name === area.name ? "active" : ""
+                              } ${area.name.toLowerCase().includes("others") ? "others-option" : ""}`}
+                              onClick={() => {
+                                setSelectedArea(area);
+                                setAreaSearchTerm(area.name);
+                                setIsAreaDropdownOpen(false);
+                              }}
+                            >
+                              <span>{area.name}</span>
+                              <span style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 500 }}>
+                                {area.distanceKm > 0 ? `${area.distanceKm} km — ` : ""}
+                                {area.name.toLowerCase().includes("others") ? "------" : formatINR(area.fee)}
+                              </span>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="no-area-found">
+                            No matching area found.
+                          </div>
+                        )}
+
+                        {!filtered.some((a) => a.name.toLowerCase().includes("others")) && (
+                          <div
+                            className="area-dropdown-item others-option"
+                            onClick={() => {
+                              setSelectedArea(othersArea);
+                              setAreaSearchTerm(othersArea.name);
+                              setIsAreaDropdownOpen(false);
+                            }}
+                          >
+                            <span>📍 {othersArea.name}</span>
+                            <span style={{ fontSize: "0.8rem" }}>------</span>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* Custom location input when "Others" is selected */}
+              {selectedArea.name.toLowerCase().includes("others") && (
+                <div style={{ marginTop: "0.6rem" }}>
+                  <label
+                    htmlFor="custom-locality"
+                    style={{ fontSize: "0.75rem", color: "var(--mist)", display: "block", marginBottom: "4px" }}
+                  >
+                    Specify Your Area / Locality Name:
+                  </label>
+                  <input
+                    id="custom-locality"
+                    type="text"
+                    placeholder="e.g. Near Sagar Nagar, MVP Sector 5, Vepagunta..."
+                    value={customAreaName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCustomAreaName(val);
+                      setSelectedArea((prev) => ({
+                        ...prev,
+                        distanceKm: 0,
+                        fee: 0,
+                        name: val.trim() ? `Others (${val.trim()})` : "Others / Custom Area",
+                      }));
+                    }}
+                    style={{
+                      width: "100%",
+                      padding: "8px 12px",
+                      background: "#ffffff",
+                      border: "1px solid #0277bd",
+                      borderRadius: "var(--radius-md)",
+                      fontSize: "0.875rem",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
             {/* Fulfillment Info */}
@@ -1050,7 +1215,13 @@ export default function HomePage() {
               </div>
               <div className="cart-summary-row">
                 <span>Delivery ({selectedArea.name})</span>
-                <span>{deliveryFee === 0 ? "Free" : formatINR(deliveryFee)}</span>
+                <span>
+                  {selectedArea.name.toLowerCase().includes("others")
+                    ? "------"
+                    : deliveryFee === 0
+                    ? "Free"
+                    : formatINR(deliveryFee)}
+                </span>
               </div>
               <div className="cart-summary-row total">
                 <span>Grand Total</span>
@@ -1243,19 +1414,10 @@ export default function HomePage() {
             </p>
           </div>
           <div className="footer-section">
-            <h4>Quick Links</h4>
-            <ul>
-              <li><a href="#hero" onClick={(e) => scrollToSection(e, "hero")}>Home</a></li>
-              <li><a href="#todays-special" onClick={(e) => scrollToSection(e, "todays-special")}>Today&apos;s Special</a></li>
-              <li><a href="#catalog" onClick={(e) => scrollToSection(e, "catalog")}>Our Fish</a></li>
-              <li><a href="#delivery" onClick={(e) => scrollToSection(e, "delivery")}>Delivery Info</a></li>
-            </ul>
-          </div>
-          <div className="footer-section">
             <h4>Contact Us</h4>
             <ul>
               <li><a href="tel:+917569725147">📞 +91 75697 25147</a></li>
-              <li><a href="mailto:order@vizagfishworld.com">📧 order@vizagfishworld.com</a></li>
+              <li><a href="mailto:pydirajuchinthapalli6@gmail.com">📧 pydirajuchinthapalli6@gmail.com</a></li>
               <li><a href="#">📍 Jaalari Peta, Visakhapatnam</a></li>
               <li><a href="https://wa.me/917569725147" target="_blank" rel="noopener noreferrer">💬 WhatsApp Order</a></li>
             </ul>

@@ -134,6 +134,7 @@ export const DELIVERY_AREAS: DeliveryArea[] = [
   { name: 'Duvvada Area', distanceKm: 24, fee: 240 },
   { name: 'Bheemunipatnam (Bheemili)', distanceKm: 26, fee: 260 },
   { name: 'Anakapalle', distanceKm: 40, fee: 400 },
+  { name: 'Others / Custom Area', distanceKm: 0, fee: 0 },
 ];
 
 // USD to INR conversion (admin stores in USD)
