@@ -1286,8 +1286,6 @@ export default function HomePage() {
                     onChange={(e) => setPaymentMethod(e.target.value)}
                   >
                     <option value="Cash on Delivery">💵 Cash on Delivery</option>
-                    <option value="PhonePe">🟣 PhonePe</option>
-                    <option value="Google Pay">🔵 Google Pay</option>
                   </select>
                 </div>
                 <div className="form-group">
