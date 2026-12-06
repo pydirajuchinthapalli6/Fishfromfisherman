@@ -5286,21 +5286,12 @@ img {
 
 @media (max-width: 560px) {
   .mega-dropdown-panel {
-    grid-template-columns: 1fr;
+    grid-template-columns: 145px 1fr;
+    width: calc(100vw - 16px);
   }
 
-  .mega-dropdown-left {
-    border-right: none;
-    border-bottom: 1px solid #E5EEF6;
-    padding: 8px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  .mega-category-item {
-    padding: 8px 10px;
-    font-size: 0.8rem;
+  .mega-dropdown-left,
+  .mega-dropdown-right {
     min-width: 0;
   }
 
@@ -5309,19 +5300,14 @@ img {
     overflow-wrap: break-word;
   }
 
-  .mega-dropdown-right {
-    padding: 12px 14px;
-    min-width: 0;
-  }
-
   .mega-right-header {
     flex-wrap: wrap;
     gap: 6px;
   }
 
   .mega-subitem-btn {
-    flex-wrap: wrap;
-    gap: 6px;
+    min-width: 0;
+    overflow-wrap: break-word;
   }
 
   .licious-category-header {
