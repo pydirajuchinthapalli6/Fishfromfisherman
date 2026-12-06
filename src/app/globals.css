@@ -4169,17 +4169,35 @@ img {
 }
 
 @media (max-width: 768px) {
+  :root {
+    --nav-height: 108px;
+  }
+
   .navbar {
-    padding: 0 10px;
+    height: auto;
+    min-height: var(--nav-height);
+    padding: 8px 12px 10px;
   }
 
   .nav-inner {
-    gap: 8px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    column-gap: 8px;
+    align-items: center;
+  }
+
+  .nav-left-cluster {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .nav-logo {
     gap: 6px;
-    font-size: 0.86rem;
+    font-size: 0.92rem;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .nav-logo-img {
@@ -4187,18 +4205,39 @@ img {
     height: 30px;
   }
 
+  .nav-logo-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .nav-location-wrapper {
     display: none;
   }
 
+  .nav-right-cluster {
+    order: 2;
+    flex-shrink: 0;
+  }
+
   .nav-search-container {
+    order: 3;
     min-width: 0;
-    flex: 1 1 auto;
+    flex: 1 0 100%;
+    width: 100%;
+    max-width: none;
   }
 
   .nav-search-bar {
+    width: 100%;
+    min-width: 0;
     padding: 0 10px;
     gap: 6px;
+  }
+
+  .nav-search-input {
+    min-width: 0;
+    flex: 1;
   }
 
   .nav-search-dropdown {
@@ -5340,16 +5379,17 @@ img {
 
 @media (max-width: 480px) {
   .navbar {
-    padding: 0 8px;
+    padding: 8px 10px 10px;
   }
 
   .nav-inner {
-    gap: 6px;
+    column-gap: 6px;
+    row-gap: 8px;
   }
 
   .nav-logo {
     gap: 5px;
-    font-size: 0.8rem;
+    font-size: 0.84rem;
   }
 
   .nav-logo-img {
@@ -5358,10 +5398,10 @@ img {
   }
 
   .nav-logo-text {
-    font-size: 0.7rem;
-    line-height: 1.18;
-    max-width: 82px;
-    white-space: normal;
+    font-size: 0.84rem;
+    line-height: 1.2;
+    max-width: none;
+    white-space: nowrap;
   }
 
   .nav-actions {
@@ -5369,15 +5409,7 @@ img {
   }
 
   .nav-login-btn {
-    padding: 6px 8px;
-    font-size: 0.75rem;
-    max-width: 82px;
-    overflow: hidden;
-  }
-
-  .nav-login-btn span {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    padding: 6px;
   }
 
   .nav-cart-btn {
@@ -5619,7 +5651,8 @@ img {
   }
 
   .nav-logo-text {
-    font-size: 0.66rem;
-    max-width: 72px;
+    font-size: 0.76rem;
+    max-width: none;
+    white-space: nowrap;
   }
 }
