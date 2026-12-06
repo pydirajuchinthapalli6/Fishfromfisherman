@@ -16,12 +16,14 @@ import {
   getFulfillmentDescription,
   GlobalDeliveryPricingConfig,
   calculateSlabFee,
+  UserAccount,
+  RewardConfig,
 } from "./types";
 
 // ===== API Configuration =====
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:3000";
 const ADMINPAGE_URL = process.env.NEXT_PUBLIC_ADMINPAGE_URL || "http://localhost:3000";
-const ADMIN_WHATSAPP = "917569725147";
+const ADMIN_WHATSAPP = "919032628352";
 
 // ===== Helper Functions =====
 function toINR(usdPrice: number): number {
@@ -34,6 +36,506 @@ function formatINR(amount: number): string {
 
 function generateOrderId(): string {
   return `ord-${Date.now().toString(36).slice(-6)}`;
+}
+
+function normalizeAdminCategory(cat?: string): string {
+  switch (cat) {
+    case "crabs":
+      return "crabs";
+    case "prawns":
+      return "prawns";
+    case "freshwater-fish":
+      return "freshwater-fish";
+    case "fillets-steaks":
+    case "special":
+      return "fillets-steaks";
+    case "dry-fish":
+      return "dry-fish";
+    case "lobsters":
+      return "lobsters";
+    case "marine-fish":
+    case "fish":
+    default:
+      return "marine-fish";
+  }
+}
+
+function getYouTubeEmbedUrl(url?: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  const match = trimmed.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/);
+  if (match && match[1]) {
+    return `https://www.youtube.com/embed/${match[1]}`;
+  }
+  if (trimmed.includes("youtube.com/embed/")) {
+    return trimmed;
+  }
+  return null;
+}
+
+// ===== Seafood Categories Data for Mega-Dropdown & Licious-Style Category Rows =====
+interface SeafoodSubItem {
+  name: string;
+  tag?: string;
+  description: string;
+  priceInr?: number;
+  image?: string;
+  targetSection?: string;
+  productId?: string;
+}
+
+interface SeafoodCategoryItem {
+  id: string;
+  label: string;
+  subtitle: string;
+  image: string;
+  targetSection: string;
+  subItems: SeafoodSubItem[];
+}
+
+const SEAFOOD_CATEGORIES: SeafoodCategoryItem[] = [
+  {
+    id: "crabs",
+    label: "Crabs",
+    subtitle: "Freshly caught coastal crabs, cleaned & cut to order",
+    image: "/images/crabs.jpg",
+    targetSection: "category-crabs",
+    subItems: [
+      {
+        name: "Blue Swimmer Crab (Whole)",
+        tag: "Fresh Catch",
+        description: "Sweet, tender coastal crab meat ideal for spicy Vizag crab masala or pepper roast.",
+        priceInr: 480,
+        image: "/images/crabs.jpg",
+      },
+      {
+        name: "Mud Crab (Cleaned & Halved)",
+        tag: "Popular",
+        description: "Meaty live-caught mud crab halved and de-gilled for effortless rich curries.",
+        priceInr: 690,
+        image: "/images/mud-crab.jpg",
+      },
+      {
+        name: "Three-Spot Sea Crab",
+        description: "Delicate, naturally sweet sea crab prized for coastal rasam and garlic stir-fries.",
+        priceInr: 440,
+        image: "/images/crabs.jpg",
+      },
+      {
+        name: "Mud Crab Curry Halves",
+        description: "Thick claws and cracked shell pieces that soak up aromatic spices quickly.",
+        priceInr: 650,
+        image: "/images/mud-crab.jpg",
+      },
+    ],
+  },
+  {
+    id: "prawns",
+    label: "Prawns",
+    subtitle: "Sweet & crunchy Bay of Bengal prawns",
+    image: "/images/prawns.png",
+    targetSection: "category-prawns",
+    subItems: [
+      {
+        name: "Jumbo Tiger Prawns",
+        tag: "Bestseller",
+        description: "Freshly harvested prawns, sweet and crunchy. Ideal for butter garlic or Vizag masala.",
+        priceInr: 2324,
+        image: "/images/prawns.png",
+        productId: "prod-prawns",
+      },
+      {
+        name: "Butterfly Garlic-Ready Prawns",
+        tag: "Zero Waste",
+        description: "Deveined, tail-on butterfly prawns ready for pan-searing, grilling, or golden fry.",
+        priceInr: 580,
+        image: "/images/butterfly-prawns.jpg",
+      },
+      {
+        name: "White Prawns (Cleaned & Deveined)",
+        description: "Juicy, mild sea prawns cleaned to zero waste for quick curries and biryani.",
+        priceInr: 520,
+        image: "/images/butterfly-prawns.jpg",
+      },
+      {
+        name: "King Prawns Harbour Pack",
+        tag: "Premium",
+        description: "Plump deep-water king prawns with firm bite, perfect for tandoori skewers.",
+        priceInr: 1150,
+        image: "/images/prawns.png",
+      },
+      {
+        name: "Endu Royyalu (Sun-Dried Prawns)",
+        description: "Traditional coastal sun-dried prawns adding bold umami depth to curries and chutneys.",
+        priceInr: 340,
+        image: "/images/dry-prawns.jpg",
+      },
+    ],
+  },
+  {
+    id: "marine-fish",
+    label: "Marine Fish",
+    subtitle: "Wild ocean catch direct from Visakhapatnam Harbour",
+    image: "/images/snapper.png",
+    targetSection: "category-marine-fish",
+    subItems: [
+      {
+        name: "Fresh Yellowfin Tuna",
+        tag: "Boat Fresh",
+        description: "Deep-sea Bay of Bengal catch with rich flavor, great for steaks, curries, or sashimi.",
+        priceInr: 2034,
+        image: "/images/tuna.png",
+        productId: "prod-tuna",
+      },
+      {
+        name: "Red Snapper (Whole / Curry Cut)",
+        description: "Sweet, mild white flesh with firm texture — delicious grilled or simmered in tamarind curry.",
+        priceInr: 1204,
+        image: "/images/snapper.png",
+        productId: "prod-snapper",
+      },
+      {
+        name: "Seer Fish / Vanjaram Steaks",
+        tag: "Chef's Pick",
+        description: "Single-bone firm kingfish steaks prized across Andhra homes for tawa fry and pulusu.",
+        priceInr: 780,
+        image: "/images/seer-fish.jpg",
+      },
+      {
+        name: "Silver Pomfret (Whole Cleaned)",
+        description: "Buttery, melt-in-mouth flatfish gutted and scaled for stuffed fry or tandoor.",
+        priceInr: 720,
+        image: "/images/pomfret.jpg",
+      },
+      {
+        name: "Coastal Sardines (Cleaned)",
+        description: "Omega-rich small silver fish cleaned and ready for crispy turmeric-chilli pan fry.",
+        priceInr: 240,
+        image: "/images/sardines.jpg",
+      },
+    ],
+  },
+  {
+    id: "freshwater-fish",
+    label: "Freshwater Fish",
+    subtitle: "Tender river & freshwater curry cuts",
+    image: "/images/freshwater-fish.jpg",
+    targetSection: "category-freshwater-fish",
+    subItems: [
+      {
+        name: "Rohu Curry Cuts (Bengali Cut)",
+        tag: "Daily Fresh",
+        description: "Soft, flaky freshwater cuts trimmed for traditional mustard, tomato, or gongura curries.",
+        priceInr: 260,
+        image: "/images/freshwater-fish.jpg",
+      },
+      {
+        name: "Catla Steaks & Head Cuts",
+        description: "Rich, succulent river fish steaks ideal for slow-simmered Andhra fish pulusu.",
+        priceInr: 280,
+        image: "/images/freshwater-steaks.jpg",
+      },
+      {
+        name: "Boneless Freshwater Fillets",
+        tag: "Zero Bone",
+        description: "Clean skinless white fillets with zero bones — kid-friendly and quick to pan-fry.",
+        priceInr: 420,
+        image: "/images/cod.png",
+      },
+      {
+        name: "Korameenu / Murrel Curry Cuts",
+        tag: "Popular",
+        description: "Mild, meaty freshwater delicacy with delicate texture and rich natural broth.",
+        priceInr: 590,
+        image: "/images/freshwater-steaks.jpg",
+      },
+    ],
+  },
+  {
+    id: "fillets-steaks",
+    label: "Fillets & Steaks",
+    subtitle: "Boneless fillets & gourmet grill steaks",
+    image: "/images/salmon.png",
+    targetSection: "category-fillets-steaks",
+    subItems: [
+      {
+        name: "Atlantic Salmon Fillet",
+        tag: "Today's Special",
+        description: "Sashimi-grade skin-on salmon fillet packed with omega-3 for pan-searing or baking.",
+        priceInr: 1659,
+        image: "/images/salmon.png",
+        targetSection: "todays-special",
+        productId: "prod-salmon",
+      },
+      {
+        name: "Pacific Cod Fillet",
+        tag: "Boneless",
+        description: "Flaky white fish fillet with a mild, clean taste — perfect for batter fry or herb roast.",
+        priceInr: 1370,
+        image: "/images/cod.png",
+        productId: "prod-cod",
+      },
+      {
+        name: "Yellowfin Tuna Sashimi Steaks",
+        description: "Thick, meaty centre-cut tuna steaks great for pepper-crusted searing or grilling.",
+        priceInr: 2034,
+        image: "/images/tuna.png",
+        productId: "prod-tuna",
+      },
+      {
+        name: "Vanjaram / Kingfish Steaks",
+        description: "Cleanly sliced boneless-edge kingfish steaks ready for marinade and tawa sear.",
+        priceInr: 780,
+        image: "/images/seer-fish.jpg",
+      },
+      {
+        name: "Red Snapper Grill Cuts",
+        description: "Firm, sweet snapper portions ideal for lemon-butter grilling and coastal curries.",
+        priceInr: 620,
+        image: "/images/snapper.png",
+      },
+    ],
+  },
+  {
+    id: "dry-fish",
+    label: "Dry Fish",
+    subtitle: "Traditional sun-dried coastal catch, cleaned & sand-free",
+    image: "/images/dry-fish.jpg",
+    targetSection: "category-dry-fish",
+    subItems: [
+      {
+        name: "Sun-Dried Nethallu (Anchovies)",
+        tag: "Coastal Special",
+        description: "Sand-free sun-dried anchovies — crisp and savory for classic Andhra fry and rasam.",
+        priceInr: 260,
+        image: "/images/dry-fish.jpg",
+      },
+      {
+        name: "Endu Royyalu (Dry Prawns)",
+        description: "Aromatic sun-dried prawns cleaned and sorted for brinjal, gongura, or tomato curry.",
+        priceInr: 340,
+        image: "/images/dry-prawns.jpg",
+      },
+      {
+        name: "Dry Coastal Fish Slices",
+        description: "Traditionally cured and sun-dried sea fish slices with rich coastal flavor.",
+        priceInr: 480,
+        image: "/images/dry-fish-mix.jpg",
+      },
+      {
+        name: "Sun-Dried Ribbon Fish (Savallu)",
+        description: "Crisp sun-cured coastal ribbon fish pieces trimmed for spicy garlic-chilli fry.",
+        priceInr: 390,
+        image: "/images/dry-fish-mix.jpg",
+      },
+    ],
+  },
+  {
+    id: "lobsters",
+    label: "Lobsters",
+    subtitle: "Luxury live-catch rock lobsters & split tails",
+    image: "/images/lobster.jpg",
+    targetSection: "category-lobsters",
+    subItems: [
+      {
+        name: "Spiny Rock Lobster (Whole)",
+        tag: "Premium",
+        description: "Whole coastal rock lobster with rich, sweet tail and claw meat for gourmet feasts.",
+        priceInr: 1290,
+        image: "/images/lobster-whole.jpg",
+      },
+      {
+        name: "Split Lobster Tails",
+        tag: "Grill Ready",
+        description: "Cleanly split lobster tails ready to baste with garlic herb butter and broil.",
+        priceInr: 1450,
+        image: "/images/lobster.jpg",
+      },
+      {
+        name: "Butter-Garlic Ready Lobster Halves",
+        description: "Halved and cleaned rock lobster portions ideal for tandoor, oven grill, or roast.",
+        priceInr: 1380,
+        image: "/images/lobster.jpg",
+      },
+      {
+        name: "Harbour Slipper Lobster (Cleaned)",
+        description: "Sweet, firm coastal slipper lobster meat prized for spicy pepper masala and butter roast.",
+        priceInr: 1050,
+        image: "/images/lobster-whole.jpg",
+      },
+    ],
+  },
+];
+
+interface RecipeStep {
+  title: string;
+  detail: string;
+  durationSec: number;
+}
+
+interface SeafoodRecipe {
+  dishTitle: string;
+  prepTime: string;
+  cookTime: string;
+  bestFor: string;
+  ingredients: string[];
+  steps: RecipeStep[];
+}
+
+function getSeafoodRecipe(itemName: string, categoryLabel: string): SeafoodRecipe {
+  const n = itemName.toLowerCase();
+  const c = categoryLabel.toLowerCase();
+
+  if (n.includes("crab") || c.includes("crab")) {
+    return {
+      dishTitle: "Vizag Pepper Crab Masala (Peethala Iguru)",
+      prepTime: "15 mins",
+      cookTime: "20 mins",
+      bestFor: "Spicy Masala Roast & Steamed Rice",
+      ingredients: ["Cleaned Crabs", "Crushed Black Pepper", "Shallots & Curry Leaves", "Ginger-Garlic Paste", "Guntur Chilli & Turmeric", "Cold-Pressed Sesame Oil"],
+      steps: [
+        { title: "Clean & Crack Shells", detail: "Rinse crab halves in turmeric water and gently crack thick claws so the spice marinade reaches inside.", durationSec: 6 },
+        { title: "Turmeric & Spice Rub", detail: "Coat evenly with turmeric, salt, ginger-garlic paste, and crushed peppercorns; rest for 10 minutes.", durationSec: 7 },
+        { title: "Sauté Aromatics & Sear", detail: "Sauté sliced shallots, green chillies, and curry leaves in sesame oil, then toss in the crab pieces on high heat.", durationSec: 8 },
+        { title: "Slow Simmer & Finish", detail: "Cover and simmer 12 minutes until glossy masala clings to the shell; finish with fresh coriander and lime.", durationSec: 7 },
+      ],
+    };
+  }
+
+  if (n.includes("dry") || n.includes("nethallu") || n.includes("royyalu") || c.includes("dry")) {
+    return {
+      dishTitle: "Crispy Coastal Garlic Dry-Fish Roast",
+      prepTime: "10 mins",
+      cookTime: "12 mins",
+      bestFor: "Crunchy Fry, Rasam Side & Gongura Curry",
+      ingredients: ["Sun-Dried Seafood", "Crushed Garlic Cloves", "Sliced Onions", "Curry Leaves", "Kashmiri Chilli & Turmeric", "Groundnut Oil"],
+      steps: [
+        { title: "Quick Warm Rinse", detail: "Soak briefly in warm water for 3 minutes, rinse clean, and pat completely dry with a kitchen towel.", durationSec: 6 },
+        { title: "Crisp Pan Roast", detail: "Shallow-fry on medium-low heat in groundnut oil until lightly golden and crisp; set aside briefly.", durationSec: 7 },
+        { title: "Garlic & Curry Leaf Temper", detail: "In the same pan, sauté crushed garlic, sliced onions, and crisp curry leaves until fragrant.", durationSec: 8 },
+        { title: "Toss with Spices", detail: "Add turmeric and chilli powder, toss the roasted dry seafood for 2 minutes, and serve hot.", durationSec: 7 },
+      ],
+    };
+  }
+
+  if (n.includes("lobster") || c.includes("lobster")) {
+    return {
+      dishTitle: "Garlic Herb Butter Split Lobster",
+      prepTime: "10 mins",
+      cookTime: "12 mins",
+      bestFor: "Oven Broil, Grill & Pan Sear",
+      ingredients: ["Fresh Lobster / Tails", "Salted Butter", "Minced Garlic", "Fresh Parsley & Lemon", "Smoked Paprika", "Cracked Black Pepper"],
+      steps: [
+        { title: "Split & Prep Meat", detail: "Butterfly or halve the lobster shell lengthwise, gently lift the meat slightly, and pat dry.", durationSec: 6 },
+        { title: "Whip Garlic Herb Butter", detail: "Mix softened butter with minced garlic, paprika, lemon zest, and chopped parsley.", durationSec: 7 },
+        { title: "Baste & Grill / Sear", detail: "Brush generously with garlic butter and grill or sear meat-side up for 6–8 minutes until opaque.", durationSec: 8 },
+        { title: "Butter Drizzle & Serve", detail: "Spoon remaining warm herb butter over the lobster and serve immediately with charred lemon.", durationSec: 7 },
+      ],
+    };
+  }
+
+  if (n.includes("prawn") || c.includes("prawn")) {
+    return {
+      dishTitle: "Butter Garlic & Vizag Masala Prawns",
+      prepTime: "10 mins",
+      cookTime: "8 mins",
+      bestFor: "Quick Pan Fry, Starters & Biryani",
+      ingredients: ["Cleaned Prawns", "Salted Butter", "Finely Chopped Garlic", "Crushed Black Pepper", "Chilli Flakes & Lemon", "Fresh Coriander"],
+      steps: [
+        { title: "Pat Dry & Season", detail: "Ensure cleaned prawns are pat-dried; toss with salt, black pepper, and a pinch of turmeric.", durationSec: 6 },
+        { title: "Flash High-Heat Sear", detail: "Sear in hot butter and oil for 60–90 seconds per side until they curl into a tender C-shape.", durationSec: 7 },
+        { title: "Toss with Garlic & Herbs", detail: "Add minced garlic and chilli flakes, tossing briskly for 60 seconds without overcooking.", durationSec: 8 },
+        { title: "Lemon Butter Glaze", detail: "Turn off flame, squeeze fresh lemon juice, garnish with coriander, and serve sizzling.", durationSec: 7 },
+      ],
+    };
+  }
+
+  if (n.includes("salmon")) {
+    return {
+      dishTitle: "Crispy-Skin Lemon Butter Pan-Seared Salmon",
+      prepTime: "5 mins",
+      cookTime: "10 mins",
+      bestFor: "Pan Sear, Air Fry & Oven Bake",
+      ingredients: ["Atlantic Salmon Fillet", "Olive Oil & Butter", "Garlic Cloves", "Lemon Juice & Zest", "Sea Salt & Pepper", "Fresh Dill / Parsley"],
+      steps: [
+        { title: "Dry & Season Skin", detail: "Blot salmon thoroughly dry with paper towels and season generously with salt and cracked pepper.", durationSec: 6 },
+        { title: "Crisp Skin Sear", detail: "Place skin-side down in a hot oiled skillet, press gently for 10 seconds, and sear 4 minutes undisturbed.", durationSec: 7 },
+        { title: "Flip & Butter Baste", detail: "Flip carefully, add butter, smashed garlic, and lemon slices, basting the fillet for 2–3 minutes.", durationSec: 8 },
+        { title: "Rest & Plate", detail: "Transfer to a warm plate, spoon foaming lemon butter over top, and finish with fresh herbs.", durationSec: 7 },
+      ],
+    };
+  }
+
+  if (n.includes("tuna")) {
+    return {
+      dishTitle: "Pepper-Crusted Yellowfin Tuna & Coastal Fry",
+      prepTime: "10 mins",
+      cookTime: "8 mins",
+      bestFor: "Tawa Sear, Pepper Steak & Curry",
+      ingredients: ["Fresh Yellowfin Tuna", "Cracked Black Pepper", "Ginger-Garlic Paste", "Turmeric & Chilli Powder", "Sesame / Olive Oil", "Lime Wedges"],
+      steps: [
+        { title: "Pat Dry & Score", detail: "Blot tuna steaks dry so they sear cleanly instead of steaming in the pan.", durationSec: 6 },
+        { title: "Aromatic Spice Coat", detail: "Rub evenly with lime juice, ginger-garlic paste, turmeric, and coarse black pepper.", durationSec: 7 },
+        { title: "Hot Skillet Sear", detail: "Sear 90 seconds to 2 minutes per side on high heat for juicy centre-cut steaks (or 4 mins for well-done).", durationSec: 8 },
+        { title: "Slice & Garnish", detail: "Rest 2 minutes before slicing across the grain; serve with pickled onions and lime.", durationSec: 7 },
+      ],
+    };
+  }
+
+  if (n.includes("rohu") || n.includes("catla") || n.includes("murrel") || n.includes("korameenu") || c.includes("freshwater")) {
+    return {
+      dishTitle: "Authentic Andhra Chepala Pulusu (Fish Curry)",
+      prepTime: "15 mins",
+      cookTime: "20 mins",
+      bestFor: "Tamarind Fish Pulusu & Mustard Curry",
+      ingredients: ["Freshwater Fish Cuts", "Tamarind Pulp", "Onions & Tomatoes", "Fenugreek & Mustard Seeds", "Red Chilli & Coriander", "Curry Leaves"],
+      steps: [
+        { title: "Salt & Turmeric Rub", detail: "Rub fish pieces with salt and turmeric; rest 10 minutes to firm up the delicate flesh.", durationSec: 6 },
+        { title: "Temper & Simmer Gravy", detail: "Pop mustard and fenugreek seeds, sauté onions, tomatoes, and spices, then pour tangy tamarind extract.", durationSec: 7 },
+        { title: "Gently Slide Fish In", detail: "Once gravy boils, carefully layer fish pieces in a single flat layer — swirl the pot instead of stirring.", durationSec: 8 },
+        { title: "Rest for Deep Flavor", detail: "Simmer 10 minutes until oil floats on top, garnish with coriander, and let rest 30 mins before serving.", durationSec: 7 },
+      ],
+    };
+  }
+
+  return {
+    dishTitle: `Coastal Masala ${itemName} Tawa Fry`,
+    prepTime: "15 mins",
+    cookTime: "12 mins",
+    bestFor: "Crispy Tawa Fry, Grill & Coastal Curry",
+    ingredients: [itemName, "Ginger-Garlic Paste", "Turmeric & Red Chilli", "Lemon Juice", "Curry Leaves", "Cold-Pressed Oil"],
+    steps: [
+      { title: "Prep & Light Scoring", detail: "Rinse fresh fish cleanly, pat dry, and score thick portions lightly so spices penetrate deeply.", durationSec: 6 },
+      { title: "Coastal Masala Marinade", detail: "Coat with lemon juice, ginger-garlic paste, turmeric, chilli powder, and salt; marinate 15 minutes.", durationSec: 7 },
+      { title: "Golden Tawa Sear", detail: "Heat oil with curry leaves on a cast-iron tawa and fry 3–4 minutes per side until golden and crisp.", durationSec: 8 },
+      { title: "Serve Piping Hot", detail: "Drain briefly, garnish with crisp curry leaves and sliced onions, and serve with fresh lime.", durationSec: 7 },
+    ],
+  };
+}
+
+interface SelectedItemModalState {
+  product: Product;
+  categoryLabel: string;
+}
+
+interface PlacedOrderRecord {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryAreaName: string;
+  deliveryDistanceKm: number;
+  deliveryAddress: string;
+  paymentMethod: string;
+  specialInstructions: string;
+  items: CartItem[];
+  itemsTotal: number;
+  cuttingFee: number;
+  packagingFee: number;
+  deliveryFee: number;
+  grandTotal: number;
+  status: "Pending Verification" | "Confirmed" | "Cancelled";
+  createdAt: string;
+  whatsappUrl: string;
 }
 
 // ===== Main Page Component =====
@@ -50,15 +552,49 @@ export default function HomePage() {
   const [customAreaName, setCustomAreaName] = useState("");
   const areaSelectRef = useRef<HTMLDivElement>(null);
 
+  // ----- Navbar, Mega-Dropdown, Search & Category Showcase State -----
+  const [activeNavMenu, setActiveNavMenu] = useState<string | null>(null);
+  const [activeMegaCategory, setActiveMegaCategory] = useState<string>(SEAFOOD_CATEGORIES[0].id);
+  const [navLocationOpen, setNavLocationOpen] = useState(false);
+  const [navSearchQuery, setNavSearchQuery] = useState("");
+  const [navSearchFocused, setNavSearchFocused] = useState(false);
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+  const [highlightedTargetId, setHighlightedTargetId] = useState<string | null>(null);
+  const [selectedItemModal, setSelectedItemModal] = useState<SelectedItemModalState | null>(null);
+  const [modalQty, setModalQty] = useState<number>(1);
+  const [modalProcessing, setModalProcessing] = useState<ProcessingType>("whole");
+  const [modalPackaging, setModalPackaging] = useState<PackagingType>("ice");
+  const [recipeVideoPlaying, setRecipeVideoPlaying] = useState<boolean>(false);
+  const [recipeVideoTime, setRecipeVideoTime] = useState<number>(0);
+  const navContainerRef = useRef<HTMLDivElement>(null);
+  const navSearchInputRef = useRef<HTMLInputElement>(null);
+  const categoryRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (areaSelectRef.current && !areaSelectRef.current.contains(event.target as Node)) {
         setIsAreaDropdownOpen(false);
       }
+      if (navContainerRef.current && !navContainerRef.current.contains(event.target as Node)) {
+        setActiveNavMenu(null);
+        setNavLocationOpen(false);
+        setNavSearchFocused(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setActiveNavMenu(null);
+        setNavLocationOpen(false);
+        setNavSearchFocused(false);
+        setSelectedItemModal(null);
+        setRecipeVideoPlaying(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
     };
   }, []);
 
@@ -69,7 +605,7 @@ export default function HomePage() {
 
   // Pricing & Weight Slab Config state
   const [pricingConfig, setPricingConfig] = useState<GlobalDeliveryPricingConfig>({
-    portName: "Jaalari Peta, Visakhapatnam",
+    portName: "Fishing Harbour, Visakhapatnam",
     baseKm: 1,
     baseFee: 0,
     perKmFee: 10,
@@ -88,10 +624,105 @@ export default function HomePage() {
   const [paymentMethod, setPaymentMethod] = useState("Cash on Delivery");
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [orderPlacing, setOrderPlacing] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState<{ orderId: string; total: number; whatsappUrl: string } | null>(null);
+  const [orderSuccess, setOrderSuccess] = useState<{
+    orderId: string;
+    total: number;
+    whatsappUrl: string;
+    userOrderNumber?: number;
+    rewardApplied?: boolean;
+    rewardTitle?: string;
+    rewardDetails?: string;
+    rewardDiscountInr?: number;
+  } | null>(null);
+  const [cartTab, setCartTab] = useState<"cart" | "orders">("cart");
+  const [orderHistory, setOrderHistory] = useState<PlacedOrderRecord[]>([]);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [editingOrderDraft, setEditingOrderDraft] = useState<PlacedOrderRecord | null>(null);
+
+  // User Auth (Phone + Password) & 5th-Order Loyalty Reward state
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
+  const [userAuthToken, setUserAuthToken] = useState<string | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authPhone, setAuthPhone] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authName, setAuthName] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [pendingCheckoutAfterAuth, setPendingCheckoutAfterAuth] = useState(false);
+  const [rewardConfig, setRewardConfig] = useState<RewardConfig>({
+    enabled: true,
+    orderInterval: 5,
+    title: "5th Order Loyalty Reward",
+    description: "Congratulations! As a thank-you for your 5th order, you unlocked 15% OFF on catch items.",
+    discountType: "percentage",
+    discountValue: 15,
+    offerBadge: "15% OFF • 5th Order Reward",
+  });
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const savedAuth = localStorage.getItem("bella_ciao_user");
+        if (!savedAuth) return;
+        const parsed = JSON.parse(savedAuth) as { user?: UserAccount; token?: string };
+        if (!parsed?.user) return;
+        if (active) {
+          setCurrentUser(parsed.user);
+          setUserAuthToken(parsed.token || null);
+          setCustomerPhone((prev) => prev || parsed.user?.phone || "");
+          setCustomerName((prev) => prev || parsed.user?.name || "");
+          setDeliveryAddress((prev) => prev || parsed.user?.address || "");
+        }
+        const headers: Record<string, string> = {};
+        if (parsed.token) headers.Authorization = `Bearer ${parsed.token}`;
+        const q = `?phone=${encodeURIComponent(parsed.user.phone)}&_t=${Date.now()}`;
+        let res = await fetch(`${API_BASE}/api/user-auth${q}`, { headers, cache: "no-store" }).catch(() => null);
+        if (!res || !res.ok) {
+          res = await fetch(`/api/user-auth${q}`, { headers, cache: "no-store" }).catch(() => null);
+        }
+        if (res && res.ok) {
+          const data = await res.json();
+          if (data.authenticated && data.user && active) {
+            setCurrentUser(data.user);
+            localStorage.setItem("bella_ciao_user", JSON.stringify({ user: data.user, token: parsed.token }));
+          }
+        }
+      } catch {
+        // Ignore auth restore errors
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      try {
+        const saved = localStorage.getItem("bella_ciao_orders");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) setOrderHistory(parsed);
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    });
+  }, []);
+
+  const persistOrderHistory = useCallback((nextOrders: PlacedOrderRecord[]) => {
+    setOrderHistory(nextOrders);
+    try {
+      localStorage.setItem("bella_ciao_orders", JSON.stringify(nextOrders));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, []);
 
   const isCheckoutValid = Boolean(
-    customerName.trim() && customerPhone.trim() && deliveryAddress.trim()
+    currentUser && customerName.trim() && customerPhone.trim() && deliveryAddress.trim()
   );
 
   // ----- Intro State -----
@@ -140,9 +771,9 @@ export default function HomePage() {
   // ----- Fetch products & delivery zones from Admin backend or local persistent storage -----
   const fetchProductsAndZones = useCallback(async () => {
     try {
-      let res = await fetch(`${API_BASE}/api/products?_t=${Date.now()}`).catch(() => null);
+      let res = await fetch(`${API_BASE}/api/products?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
       if (!res || !res.ok) {
-        res = await fetch(`/api/products?_t=${Date.now()}`).catch(() => null);
+        res = await fetch(`/api/products?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
       }
       if (res && res.ok) {
         const data: Product[] = await res.json();
@@ -241,14 +872,34 @@ export default function HomePage() {
     } catch {
       // Use initial DELIVERY_AREAS
     }
+
+    try {
+      let resRewards = await fetch(`${API_BASE}/api/rewards?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+      if (!resRewards || !resRewards.ok) {
+        resRewards = await fetch(`/api/rewards?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+      }
+      if (resRewards && resRewards.ok) {
+        const rewData: RewardConfig = await resRewards.json();
+        setRewardConfig(rewData);
+      }
+    } catch {
+      // Use default rewardConfig
+    }
   }, []);
 
   useEffect(() => {
     fetchProductsAndZones();
     const interval = setInterval(() => {
       fetchProductsAndZones();
-    }, 10000); // Live sync every 10s
-    return () => clearInterval(interval);
+    }, 5000); // Live sync every 5s
+    const onFocus = () => {
+      fetchProductsAndZones();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [fetchProductsAndZones]);
 
   // ----- Scroll handler -----
@@ -260,15 +911,31 @@ export default function HomePage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // ----- Body scroll lock when cart is open -----
+  // ----- Body scroll lock when cart, item modal, or order success modal is open -----
   useEffect(() => {
-    if (cartOpen) {
+    if (cartOpen || selectedItemModal || orderSuccess) {
       document.body.classList.add("cart-open");
     } else {
       document.body.classList.remove("cart-open");
     }
     return () => document.body.classList.remove("cart-open");
-  }, [cartOpen]);
+  }, [cartOpen, selectedItemModal, orderSuccess]);
+
+  // ----- Recipe Video Playback Timer -----
+  useEffect(() => {
+    if (!selectedItemModal || !recipeVideoPlaying) return;
+    const totalDuration = 28;
+    const interval = setInterval(() => {
+      setRecipeVideoTime((prev) => {
+        if (prev + 0.25 >= totalDuration) {
+          setRecipeVideoPlaying(false);
+          return totalDuration;
+        }
+        return prev + 0.25;
+      });
+    }, 250);
+    return () => clearInterval(interval);
+  }, [selectedItemModal, recipeVideoPlaying]);
 
   // ----- Scroll Animation Observer -----
   useEffect(() => {
@@ -295,29 +962,226 @@ export default function HomePage() {
     setTimeout(() => setToast((prev) => ({ ...prev, show: false })), 2500);
   }, []);
 
-  const addToCart = useCallback(
-    (product: Product) => {
+  const addToCartConfigured = useCallback(
+    (product: Product, qty: number, processingType: ProcessingType, packagingType: PackagingType) => {
       if (!product.isInStock) return;
-      const qty = quantities[product.id] || 1;
       setCart((prev) => {
         const existing = prev.find((item) => item.product.id === product.id);
         if (existing) {
           return prev.map((item) =>
-            item.product.id === product.id ? { ...item, quantityKg: item.quantityKg + qty } : item
+            item.product.id === product.id
+              ? { ...item, quantityKg: item.quantityKg + qty, processingType, packagingType }
+              : item
           );
         }
-        return [...prev, { product, quantityKg: qty, processingType: "whole" as ProcessingType, packagingType: "ice" as PackagingType }];
+        return [...prev, { product, quantityKg: qty, processingType, packagingType }];
       });
       setCartBadgeAnimate(true);
       setTimeout(() => setCartBadgeAnimate(false), 400);
-      showToast(`${product.name} added to cart!`);
+      showToast(`${product.name} (${qty.toFixed(1)} kg) added to cart!`);
     },
-    [quantities, showToast]
+    [showToast]
   );
+
+  const openItemDetailsModal = useCallback(
+    (product: Product, categoryLabel: string) => {
+      setSelectedItemModal({ product, categoryLabel });
+      setModalQty(quantities[product.id] || 1);
+      setModalProcessing("whole");
+      setModalPackaging("ice");
+      setRecipeVideoTime(0);
+      setRecipeVideoPlaying(true);
+    },
+    [quantities]
+  );
+
+  const closeItemDetailsModal = useCallback(() => {
+    setSelectedItemModal(null);
+    setRecipeVideoPlaying(false);
+  }, []);
 
   const removeFromCart = useCallback((productId: string) => {
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
   }, []);
+
+  const clearCart = useCallback(() => {
+    setCart([]);
+    setCheckoutMode(false);
+    showToast("Cart cleared");
+  }, [showToast]);
+
+  const computeOrderTotals = useCallback(
+    (items: CartItem[], areaDeliveryFee: number) => {
+      const iTotal = items.reduce((sum, item) => sum + toINR(item.product.pricePerKg) * item.quantityKg, 0);
+      const cFee = items.reduce(
+        (sum, item) =>
+          sum +
+          (item.processingType === "cut"
+            ? calculateSlabFee(item.quantityKg, pricingConfig.weightSlabKg || 2, pricingConfig.cuttingFeePerSlab ?? 20)
+            : 0),
+        0
+      );
+      const pFee = items.reduce(
+        (sum, item) =>
+          sum +
+          (item.packagingType === "ice"
+            ? calculateSlabFee(item.quantityKg, pricingConfig.weightSlabKg || 2, pricingConfig.packagingIceFeePerSlab ?? 40)
+            : calculateSlabFee(item.quantityKg, pricingConfig.weightSlabKg || 2, pricingConfig.packagingNormalFeePerSlab ?? 20)),
+        0
+      );
+      const dFee = items.length > 0 ? areaDeliveryFee : 0;
+      return {
+        itemsTotal: iTotal,
+        cuttingFee: cFee,
+        packagingFee: pFee,
+        deliveryFee: dFee,
+        grandTotal: iTotal + cFee + pFee + dFee,
+      };
+    },
+    [pricingConfig]
+  );
+
+  const startEditingOrder = useCallback((order: PlacedOrderRecord) => {
+    setEditingOrderId(order.id);
+    setEditingOrderDraft({
+      ...order,
+      items: order.items.map((it) => ({ ...it })),
+    });
+  }, []);
+
+  const updateDraftItemQuantity = useCallback(
+    (productId: string, delta: number) => {
+      setEditingOrderDraft((prev) => {
+        if (!prev) return prev;
+        const nextItems = prev.items.map((item) => {
+          if (item.product.id === productId) {
+            const newQty = Math.max(0.5, item.quantityKg + delta);
+            return { ...item, quantityKg: Math.round(newQty * 2) / 2 };
+          }
+          return item;
+        });
+        const totals = computeOrderTotals(nextItems, prev.deliveryFee);
+        return { ...prev, items: nextItems, ...totals };
+      });
+    },
+    [computeOrderTotals]
+  );
+
+  const updateDraftItemOption = useCallback(
+    (productId: string, field: "processingType" | "packagingType", value: ProcessingType | PackagingType) => {
+      setEditingOrderDraft((prev) => {
+        if (!prev) return prev;
+        const nextItems = prev.items.map((item) =>
+          item.product.id === productId ? { ...item, [field]: value } : item
+        );
+        const totals = computeOrderTotals(nextItems, prev.deliveryFee);
+        return { ...prev, items: nextItems, ...totals };
+      });
+    },
+    [computeOrderTotals]
+  );
+
+  const removeDraftItem = useCallback(
+    (productId: string) => {
+      setEditingOrderDraft((prev) => {
+        if (!prev) return prev;
+        const nextItems = prev.items.filter((item) => item.product.id !== productId);
+        const totals = computeOrderTotals(nextItems, prev.deliveryFee);
+        return { ...prev, items: nextItems, ...totals };
+      });
+    },
+    [computeOrderTotals]
+  );
+
+  const saveEditedOrder = useCallback(() => {
+    if (!editingOrderDraft) return;
+    if (editingOrderDraft.items.length === 0) {
+      const remaining = orderHistory.filter((o) => o.id !== editingOrderDraft.id);
+      persistOrderHistory(remaining);
+      setEditingOrderId(null);
+      setEditingOrderDraft(null);
+      showToast("Order removed because all items were deleted");
+      return;
+    }
+
+    const updatedMsg =
+      `*BELLA CIAO SEAFOODS — UPDATED ORDER #${editingOrderDraft.id}*\n` +
+      `*Customer:* ${editingOrderDraft.customerName} (${editingOrderDraft.customerPhone})\n` +
+      `*Address:* ${editingOrderDraft.deliveryAddress}\n` +
+      editingOrderDraft.items
+        .map(
+          (it, idx) =>
+            `${idx + 1}. ${it.product.name} — ${it.quantityKg} Kg (${it.processingType}, ${it.packagingType})`
+        )
+        .join("\n") +
+      `\n*Updated Total:* ${formatINR(editingOrderDraft.grandTotal)}`;
+
+    const updatedRecord: PlacedOrderRecord = {
+      ...editingOrderDraft,
+      whatsappUrl: `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(updatedMsg)}`,
+    };
+
+    const nextOrders = orderHistory.map((o) => (o.id === updatedRecord.id ? updatedRecord : o));
+    persistOrderHistory(nextOrders);
+    setEditingOrderId(null);
+    setEditingOrderDraft(null);
+    showToast(`Order #${updatedRecord.id} updated!`);
+
+    // Sync edited order back to Admin backend
+    const syncPayload = {
+      orderId: updatedRecord.id,
+      items: updatedRecord.items.map((it) => ({
+        productId: it.product.id,
+        productName: it.product.name,
+        quantityKg: it.quantityKg,
+        pricePerKg: it.product.pricePerKg,
+        processingType: it.processingType,
+        packagingType: it.packagingType,
+      })),
+      itemsTotal: updatedRecord.itemsTotal / USD_TO_INR,
+      deliveryFee: updatedRecord.deliveryFee / USD_TO_INR,
+      grandTotal: updatedRecord.grandTotal / USD_TO_INR,
+      deliveryAddress: updatedRecord.deliveryAddress,
+    };
+    fetch(`${API_BASE}/api/orders`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(syncPayload),
+    }).catch(() => null);
+  }, [editingOrderDraft, orderHistory, persistOrderHistory, showToast]);
+
+  const cancelOrderFromHistory = useCallback(
+    (orderId: string) => {
+      const nextOrders: PlacedOrderRecord[] = orderHistory.map((o) =>
+        o.id === orderId ? { ...o, status: "Cancelled" as const } : o
+      );
+      persistOrderHistory(nextOrders);
+      if (editingOrderId === orderId) {
+        setEditingOrderId(null);
+        setEditingOrderDraft(null);
+      }
+      showToast(`Order #${orderId} cancelled`);
+
+      // Sync cancellation back to Admin backend
+      fetch(`${API_BASE}/api/orders`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, status: "cancelled" }),
+      }).catch(() => null);
+    },
+    [editingOrderId, orderHistory, persistOrderHistory, showToast]
+  );
+
+  const reorderFromHistory = useCallback(
+    (order: PlacedOrderRecord) => {
+      setCart(order.items.map((it) => ({ ...it })));
+      setCartTab("cart");
+      setCartBadgeAnimate(true);
+      setTimeout(() => setCartBadgeAnimate(false), 400);
+      showToast(`Loaded ${order.items.length} item(s) from #${order.id} into Cart`);
+    },
+    [showToast]
+  );
 
   const updateCartItemOption = useCallback(
     (productId: string, field: "processingType" | "packagingType", value: ProcessingType | PackagingType) => {
@@ -327,13 +1191,6 @@ export default function HomePage() {
     },
     []
   );
-
-  const updateQuantity = useCallback((productId: string, delta: number) => {
-    setQuantities((prev) => {
-      const newQty = Math.max(0.5, (prev[productId] || 1) + delta);
-      return { ...prev, [productId]: Math.round(newQty * 2) / 2 };
-    });
-  }, []);
 
   const updateCartItemQuantity = useCallback((productId: string, delta: number) => {
     setCart((prev) =>
@@ -348,8 +1205,8 @@ export default function HomePage() {
   }, []);
 
   // ----- Calculations -----
-  const todaysSpecial = products.find((p) => p.isTodaysSpecial);
-  const regularProducts = products.filter((p) => !p.isTodaysSpecial);
+  // Fresh Catch shows ONLY items selected in Admin Inventory (`isTodaysSpecial === true`)
+  const catchOfTheDayProducts = products.filter((p) => p.isTodaysSpecial);
 
   const itemsTotal = cart.reduce((sum, item) => sum + toINR(item.product.pricePerKg) * item.quantityKg, 0);
   const cuttingFee = cart.reduce(
@@ -371,7 +1228,27 @@ export default function HomePage() {
       )
     : 0;
   const deliveryFee = cart.length > 0 ? selectedArea.fee : 0;
-  const grandTotal = itemsTotal + cuttingFee + packagingFee + deliveryFee;
+  const rewardInterval = rewardConfig.orderInterval > 0 ? rewardConfig.orderInterval : 5;
+  const currentUserOrderCount = currentUser?.orderCount ?? 0;
+  const nextUserOrderNumber = currentUser ? currentUserOrderCount + 1 : 0;
+  const isQualifyingRewardOrder = Boolean(
+    currentUser &&
+      cart.length > 0 &&
+      rewardConfig.enabled &&
+      nextUserOrderNumber > 0 &&
+      nextUserOrderNumber % rewardInterval === 0
+  );
+  const rewardDiscountInr = isQualifyingRewardOrder
+    ? rewardConfig.discountType === "percentage"
+      ? Math.round((itemsTotal * Math.max(0, rewardConfig.discountValue)) / 100)
+      : rewardConfig.discountType === "flat"
+      ? Math.min(itemsTotal, Math.round(Math.max(0, rewardConfig.discountValue)))
+      : 0
+    : 0;
+  const ordersUntilNextReward = currentUser
+    ? rewardInterval - (currentUserOrderCount % rewardInterval)
+    : rewardInterval;
+  const grandTotal = Math.max(0, itemsTotal + cuttingFee + packagingFee + deliveryFee - rewardDiscountInr);
 
   const hasTuna = cart.some((item) => item.product.id === "prod-tuna");
   const currentHour = new Date().getHours();
@@ -392,7 +1269,7 @@ export default function HomePage() {
       hour12: true,
     });
 
-    let msg = `*FISH FROM FISHERMAN — NEW ORDER*\n\n`;
+    let msg = `*BELLA CIAO SEAFOODS — NEW ORDER*\n\n`;
     msg += `*Customer Details:*\n`;
     msg += `• *Name:* ${customerName}\n`;
     msg += `• *Phone:* ${customerPhone}\n`;
@@ -446,7 +1323,7 @@ export default function HomePage() {
       msg += `*Special Instructions:*\n${specialInstructions}\n\n`;
     }
 
-    msg += `Thank You for choosing Fish From Fisherman!`;
+    msg += `Thank You for choosing Bella Ciao Seafoods!`;
     return msg;
   };
 
@@ -460,6 +1337,12 @@ export default function HomePage() {
 
   // ----- Place Order -----
   const placeOrder = async (openWhatsApp = false) => {
+    if (!currentUser) {
+      setPendingCheckoutAfterAuth(true);
+      setAuthError("Please log in or create an account to place an order.");
+      setShowAuthModal(true);
+      return;
+    }
     if (!isCheckoutValid) return;
     setOrderPlacing(true);
 
@@ -487,10 +1370,25 @@ export default function HomePage() {
       specialInstructions,
       fulfillmentTier,
       scheduledDeliveryTime: new Date().toISOString(),
+      userId: currentUser?.id,
+      userOrderNumber: currentUser ? nextUserOrderNumber : undefined,
+      rewardApplied: isQualifyingRewardOrder,
+      rewardTitle: isQualifyingRewardOrder ? rewardConfig.title : undefined,
+      rewardDetails: isQualifyingRewardOrder ? rewardConfig.description : undefined,
+      rewardDiscountInr: isQualifyingRewardOrder ? rewardDiscountInr : 0,
       verificationLogs: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+
+    let serverOrder: {
+      userOrderNumber?: number;
+      rewardApplied?: boolean;
+      rewardTitle?: string;
+      rewardDetails?: string;
+      rewardDiscountInr?: number;
+      grandTotal?: number;
+    } | null = null;
 
     try {
       let resOrder = await fetch(`${API_BASE}/api/orders`, {
@@ -500,46 +1398,299 @@ export default function HomePage() {
       }).catch(() => null);
 
       if (!resOrder || !resOrder.ok) {
-        await fetch(`/api/orders`, {
+        resOrder = await fetch(`/api/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(order),
         }).catch(() => null);
       }
+      if (resOrder && resOrder.ok) {
+        serverOrder = await resOrder.json().catch(() => null);
+      }
     } catch {
       // Order saved in local persistent storage or queued
     }
 
+    const finalOrderNumber = serverOrder?.userOrderNumber ?? (currentUser ? nextUserOrderNumber : undefined);
+    const finalRewardApplied = serverOrder?.rewardApplied ?? isQualifyingRewardOrder;
+    const finalRewardTitle = serverOrder?.rewardTitle ?? (finalRewardApplied ? rewardConfig.title : undefined);
+    const finalRewardDetails = serverOrder?.rewardDetails ?? (finalRewardApplied ? rewardConfig.description : undefined);
+    const finalRewardDiscountInr = serverOrder?.rewardDiscountInr ?? (finalRewardApplied ? rewardDiscountInr : 0);
+    const finalTotalInr = serverOrder?.grandTotal !== undefined ? toINR(serverOrder.grandTotal) : grandTotal;
+
+    if (currentUser && finalOrderNumber) {
+      const updatedUser: UserAccount = {
+        ...currentUser,
+        orderCount: finalOrderNumber,
+        name: currentUser.name || customerName.trim(),
+        address: currentUser.address || deliveryAddress.trim(),
+      };
+      setCurrentUser(updatedUser);
+      try {
+        localStorage.setItem("bella_ciao_user", JSON.stringify({ user: updatedUser, token: userAuthToken }));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     // Generate WhatsApp notification URL to send order details to Admin WhatsApp number
-    const whatsappMessage = generateWhatsAppMessage(orderId, grandTotal, currentCart);
+    const whatsappMessage = generateWhatsAppMessage(orderId, finalTotalInr, currentCart);
     const whatsappUrl = buildWhatsAppUrl(ADMIN_WHATSAPP, whatsappMessage);
+
+    // Save placed order into My Orders history so the user can view, edit, remove, or reorder
+    const placedRecord: PlacedOrderRecord = {
+      id: orderId,
+      customerName,
+      customerPhone,
+      deliveryAreaName: selectedArea.name,
+      deliveryDistanceKm: selectedArea.distanceKm,
+      deliveryAddress,
+      paymentMethod,
+      specialInstructions,
+      items: currentCart.map((it) => ({ ...it })),
+      itemsTotal,
+      cuttingFee,
+      packagingFee,
+      deliveryFee,
+      grandTotal: finalTotalInr,
+      status: "Pending Verification",
+      createdAt: new Date().toISOString(),
+      whatsappUrl,
+    };
+    persistOrderHistory([placedRecord, ...orderHistory]);
 
     // Automatically send order details to Admin WhatsApp number when booking/placing order
     window.open(whatsappUrl, "_blank");
 
     setOrderPlacing(false);
-    setOrderSuccess({ orderId, total: grandTotal, whatsappUrl });
+    setCartOpen(false);
+    setOrderSuccess({
+      orderId,
+      total: finalTotalInr,
+      whatsappUrl,
+      userOrderNumber: finalOrderNumber,
+      rewardApplied: finalRewardApplied,
+      rewardTitle: finalRewardTitle,
+      rewardDetails: finalRewardDetails,
+      rewardDiscountInr: finalRewardDiscountInr,
+    });
     setCart([]);
     setCheckoutMode(false);
-    setCustomerName("");
-    setCustomerPhone("");
-    setDeliveryAddress("");
+    if (!currentUser) {
+      setCustomerName("");
+      setCustomerPhone("");
+      setDeliveryAddress("");
+    }
     setPaymentMethod("Cash on Delivery");
     setSpecialInstructions("");
   };
 
-  // ----- Smooth Scroll Handler -----
-  const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+  // ----- User Auth (Phone + Password) Handlers -----
+  const handleUserAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthError(null);
+    setAuthSubmitting(true);
+    try {
+      const payload = {
+        mode: authMode,
+        phone: authPhone.trim(),
+        password: authPassword,
+        name: authMode === "signup" ? authName.trim() : undefined,
+      };
+      let res = await fetch(`${API_BASE}/api/user-auth`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }).catch(() => null);
+      if (!res || res.status >= 500) {
+        res = await fetch(`/api/user-auth`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }).catch(() => null);
+      }
+      if (!res) {
+        setAuthError("Unable to reach server. Please try again.");
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok || !data.user) {
+        setAuthError(data.error || "Authentication failed.");
+        return;
+      }
+      const loggedUser: UserAccount = data.user;
+      setCurrentUser(loggedUser);
+      setUserAuthToken(data.token || null);
+      setCustomerPhone(loggedUser.phone);
+      if (loggedUser.name && !customerName) setCustomerName(loggedUser.name);
+      if (loggedUser.address && !deliveryAddress) setDeliveryAddress(loggedUser.address);
+      try {
+        localStorage.setItem("bella_ciao_user", JSON.stringify({ user: loggedUser, token: data.token }));
+      } catch {
+        // Ignore storage write error
+      }
+      setAuthPassword("");
+      setShowAuthModal(false);
+      if (pendingCheckoutAfterAuth) {
+        setPendingCheckoutAfterAuth(false);
+        setCartTab("cart");
+        setCartOpen(true);
+        setCheckoutMode(true);
+      }
+      showToast(
+        authMode === "signup"
+          ? `Account created! Welcome, ${loggedUser.name || loggedUser.phone}`
+          : `Signed in as ${loggedUser.name || loggedUser.phone}`
+      );
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleUserLogout = async () => {
+    setCurrentUser(null);
+    setUserAuthToken(null);
+    try {
+      localStorage.removeItem("bella_ciao_user");
+    } catch {
+      // Ignore
+    }
+    fetch(`${API_BASE}/api/user-auth`, { method: "DELETE" }).catch(() => null);
+    fetch(`/api/user-auth`, { method: "DELETE" }).catch(() => null);
+    setShowAuthModal(false);
+    showToast("Signed out successfully");
+  };
+
+  // ----- Smooth Scroll Handler -----
+  const scrollToSection = (e: React.MouseEvent<HTMLElement> | null, id: string) => {
+    if (e) e.preventDefault();
     setMobileMenuOpen(false);
-    const target = document.getElementById(id);
-    if (target) {
+    setActiveNavMenu(null);
+    setNavLocationOpen(false);
+    setNavSearchFocused(false);
+
+    const runScroll = () => {
+      const target = document.getElementById(id);
+      if (!target) return;
+
       const navHeight = 72;
-      const targetPosition = target.getBoundingClientRect().top + window.scrollY - navHeight;
+      const targetPosition = target.getBoundingClientRect().top + window.scrollY - navHeight - 10;
       window.scrollTo({
         top: Math.max(0, targetPosition),
         behavior: "smooth",
       });
+
+      // If target is inside a horizontal scrollable row, center it horizontally without cancelling window.scrollTo
+      if (target.classList.contains("licious-item-card")) {
+        const parent = target.parentElement;
+        if (parent && parent.classList.contains("licious-row-track")) {
+          const targetLeft =
+            target.offsetLeft - parent.clientWidth / 2 + target.clientWidth / 2;
+          parent.scrollTo({
+            left: Math.max(0, targetLeft),
+            behavior: "smooth",
+          });
+        }
+        setHighlightedTargetId(id);
+        setTimeout(() => {
+          setHighlightedTargetId((prev) => (prev === id ? null : prev));
+        }, 1800);
+      }
+    };
+
+    // Wait one tick in case a category just expanded before measuring coordinates
+    setTimeout(runScroll, 20);
+  };
+
+  // ----- Navbar Mega-Dropdown Handler (for Category) -----
+  const handleCategoryNavClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    setMobileMenuOpen(false);
+    setNavLocationOpen(false);
+    setNavSearchFocused(false);
+    if (activeNavMenu === "category") {
+      setActiveNavMenu(null);
+    } else {
+      setActiveNavMenu("category");
+      setActiveMegaCategory(SEAFOOD_CATEGORIES[0].id);
+    }
+  };
+
+  const scrollCategoryRow = (categoryId: string, direction: "left" | "right") => {
+    const rowEl = categoryRowRefs.current[categoryId];
+    if (!rowEl) return;
+    const scrollAmount = 340;
+    rowEl.scrollBy({
+      left: direction === "left" ? -scrollAmount : scrollAmount,
+      behavior: "smooth",
+    });
+  };
+
+  const toggleCategoryExpand = (categoryId: string, expand: boolean) => {
+    setExpandedCategories((prev) => ({
+      ...prev,
+      [categoryId]: expand,
+    }));
+  };
+
+  const activeCategories = SEAFOOD_CATEGORIES.filter((cat) =>
+    products.some((p) => normalizeAdminCategory(p.category) === cat.id)
+  );
+  const megaMenuCategories = activeCategories.length > 0 ? activeCategories : SEAFOOD_CATEGORIES;
+
+  const selectedMegaCategoryObj =
+    megaMenuCategories.find((cat) => cat.id === activeMegaCategory) || megaMenuCategories[0];
+
+  const selectedMegaCategoryProducts = products.filter(
+    (p) => normalizeAdminCategory(p.category) === selectedMegaCategoryObj.id
+  );
+
+  const navCityDisplay =
+    selectedArea.name === "Visakhapatnam Fishing Harbour (Base)"
+      ? "Visakhapatnam"
+      : selectedArea.name.replace(/\s*\(.*?\)\s*/g, "").trim() || "Visakhapatnam";
+
+  const trimmedSearch = navSearchQuery.trim().toLowerCase();
+
+  const navSearchResults = trimmedSearch
+    ? products.filter(
+        (p) =>
+          p.name.toLowerCase().includes(trimmedSearch) ||
+          p.description.toLowerCase().includes(trimmedSearch) ||
+          (p.matter || "").toLowerCase().includes(trimmedSearch) ||
+          (p.tag || "").toLowerCase().includes(trimmedSearch)
+      )
+    : [];
+
+  const navCategorySearchResults = trimmedSearch
+    ? activeCategories.filter((c) => c.label.toLowerCase().includes(trimmedSearch))
+    : [];
+
+  const scrollToAdminProduct = (p: Product) => {
+    if (document.getElementById(`cat-prod-${p.id}`)) {
+      scrollToSection(null, `cat-prod-${p.id}`);
+    } else if (document.getElementById(`product-${p.id}`)) {
+      scrollToSection(null, `product-${p.id}`);
+    } else {
+      scrollToSection(null, `category-${normalizeAdminCategory(p.category)}`);
+    }
+  };
+
+  const handleSearchSubmit = () => {
+    if (!trimmedSearch) {
+      navSearchInputRef.current?.focus();
+      return;
+    }
+    if (navSearchResults.length > 0) {
+      setNavSearchFocused(false);
+      scrollToAdminProduct(navSearchResults[0]);
+      return;
+    }
+    if (navCategorySearchResults.length > 0) {
+      const cat = navCategorySearchResults[0];
+      setNavSearchFocused(false);
+      toggleCategoryExpand(cat.id, true);
+      scrollToSection(null, cat.targetSection);
     }
   };
 
@@ -594,20 +1745,20 @@ export default function HomePage() {
               </div>
               <div className="intro-logo-glow">
                 <Image
-                  src="/images/fish.png"
-                  alt="Fish From Fisherman Logo"
-                  width={84}
-                  height={84}
+                  src="/images/bella_ciao_round.png"
+                  alt="Bella Ciao SeaFooods Logo"
+                  width={96}
+                  height={96}
                   className="intro-logo-img"
                   priority
                 />
               </div>
               <h1 className="intro-brand-title">
-                <span className="part1">FISH FROM</span>{" "}
-                <span className="part2">FISHERMAN</span>
+                <span className="part1">BELLA CIAO</span>{" "}
+                <span className="part2">SEAFOOODS</span>
               </h1>
               <p className="intro-tagline">
-                DIRECTLY FROM FISHERMAN • FRESH CATCH DAILY
+                DIRECT FROM HARBOUR • FRESH OCEAN CATCH DAILY
               </p>
               <div className="intro-enter-badge">
                 <span className="intro-status-text">INITIALIZING FRESH CATCH PORTAL</span>
@@ -621,70 +1772,399 @@ export default function HomePage() {
       )}
 
       {/* ===== NAVIGATION ===== */}
-      <nav className={`navbar ${isScrolled ? "scrolled" : ""}`} id="navbar">
-        <a href="#hero" onClick={(e) => scrollToSection(e, "hero")} className="nav-logo">
-          <span className="nav-logo-icon">
-            <Image
-              src="/images/fish.png"
-              alt="Fish From Fisherman Logo"
-              width={38}
-              height={38}
-              className="nav-logo-img"
-              priority
-            />
-          </span>
-          <span className="nav-logo-text">
-            FISH FROM <span>FISHERMAN</span>
-          </span>
-        </a>
+      <div className="nav-wrapper" ref={navContainerRef}>
+        <nav className={`navbar ${isScrolled ? "scrolled" : ""}`} id="navbar">
+          <div className="nav-inner">
+            {/* Left: Logo + Location & Contact */}
+            <div className="nav-left-cluster">
+              <a href="#hero" onClick={(e) => scrollToSection(e, "hero")} className="nav-logo">
+                <span className="nav-logo-icon">
+                  <Image
+                    src="/images/bella_ciao_round.png"
+                    alt="Bella Ciao SeaFooods Logo"
+                    width={40}
+                    height={40}
+                    className="nav-logo-img"
+                    priority
+                  />
+                </span>
+                <span className="nav-logo-text">
+                  BELLA CIAO <span>SEAFOOODS</span>
+                </span>
+              </a>
 
-        <ul className={`nav-links ${mobileMenuOpen ? "mobile-open" : ""}`}>
-          <li>
-            <a href="#hero" onClick={(e) => scrollToSection(e, "hero")}>
-              Home
-            </a>
-          </li>
-          <li>
-            <a href="#todays-special" onClick={(e) => scrollToSection(e, "todays-special")}>
-              Catch of the Day
-            </a>
-          </li>
-          <li>
-            <a href="#catalog" onClick={(e) => scrollToSection(e, "catalog")}>
-              Our Fish
-            </a>
-          </li>
-          <li>
-            <a href="#delivery" onClick={(e) => scrollToSection(e, "delivery")}>
-              Delivery
-            </a>
-          </li>
-        </ul>
+              <div className="nav-location-wrapper">
+                <button
+                  type="button"
+                  className="nav-location-btn"
+                  onClick={() => {
+                    setNavLocationOpen((prev) => !prev);
+                    setActiveNavMenu(null);
+                    setNavSearchFocused(false);
+                  }}
+                  aria-expanded={navLocationOpen}
+                  aria-label="Select delivery location and view contact number"
+                >
+                  <span className="nav-location-pin" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                  </span>
+                  <span className="nav-location-text">
+                    <span className="nav-location-city">
+                      {navCityDisplay}
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </span>
+                    <span className="nav-location-phone">+91 90326 28352</span>
+                  </span>
+                </button>
 
-        <button
-          className="nav-cart-btn"
-          onClick={() => setCartOpen(true)}
-          id="cart-toggle-btn"
-          aria-label="Open shopping cart"
-        >
-          🛒 Cart
-          {cart.length > 0 && (
-            <span className={`nav-cart-badge ${cartBadgeAnimate ? "animate" : ""}`}>
-              {cart.length}
-            </span>
-          )}
-        </button>
+                {navLocationOpen && (
+                  <div className="nav-location-popover" role="listbox" aria-label="Delivery areas">
+                    <div className="nav-location-popover-header">
+                      <span>Delivering Across Vizag</span>
+                      <a href="tel:+919032628352" className="nav-location-call-link">
+                        Call +91 90326 28352
+                      </a>
+                    </div>
+                    <div className="nav-location-popover-list">
+                      {deliveryAreas.slice(0, 12).map((area) => (
+                        <button
+                          key={area.name}
+                          type="button"
+                          className={`nav-location-option ${selectedArea.name === area.name ? "active" : ""}`}
+                          onClick={() => {
+                            setSelectedArea(area);
+                            setNavLocationOpen(false);
+                            showToast(`Delivery area set to ${area.name}`);
+                          }}
+                        >
+                          <span>{area.name}</span>
+                          <span className="nav-location-fee">
+                            {area.fee === 0 ? "Base" : formatINR(area.fee)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
 
-        <button
-          className="nav-mobile-toggle"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label="Toggle menu"
-        >
-          <span />
-          <span />
-          <span />
-        </button>
-      </nav>
+            {/* Center-Left: Rounded Search Bar */}
+            <div className="nav-search-container">
+              <form
+                className={`nav-search-bar ${navSearchFocused ? "focused" : ""}`}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSearchSubmit();
+                }}
+              >
+                <button
+                  type="submit"
+                  className="nav-search-icon"
+                  aria-label="Search seafood"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                </button>
+                <input
+                  ref={navSearchInputRef}
+                  type="text"
+                  className="nav-search-input"
+                  placeholder="Search for fresh fish, prawns, crabs..."
+                  value={navSearchQuery}
+                  onChange={(e) => {
+                    setNavSearchQuery(e.target.value);
+                    setNavSearchFocused(true);
+                  }}
+                  onFocus={() => {
+                    setNavSearchFocused(true);
+                    setActiveNavMenu(null);
+                    setNavLocationOpen(false);
+                  }}
+                  aria-label="Search for seafood"
+                />
+                {navSearchQuery && (
+                  <button
+                    type="button"
+                    className="nav-search-clear"
+                    onClick={() => {
+                      setNavSearchQuery("");
+                      navSearchInputRef.current?.focus();
+                    }}
+                    aria-label="Clear search"
+                  >
+                    ✕
+                  </button>
+                )}
+              </form>
+
+              {navSearchFocused && trimmedSearch.length > 0 && (
+                <div className="nav-search-dropdown">
+                  {navSearchResults.length === 0 &&
+                  navCategorySearchResults.length === 0 ? (
+                    <div className="nav-search-empty">
+                      No seafood found matching &quot;{navSearchQuery.trim()}&quot;
+                    </div>
+                  ) : (
+                    <>
+                      {navSearchResults.map((p) => {
+                        const catMeta = SEAFOOD_CATEGORIES.find(
+                          (c) => c.id === normalizeAdminCategory(p.category)
+                        );
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className="nav-search-item"
+                            onClick={() => {
+                              setNavSearchFocused(false);
+                              scrollToAdminProduct(p);
+                            }}
+                          >
+                            <Image
+                              src={p.image || PRODUCT_IMAGES[p.id] || catMeta?.image || "/images/cod.png"}
+                              alt={p.name}
+                              width={34}
+                              height={34}
+                              className="nav-search-thumb"
+                              unoptimized
+                            />
+                            <div className="nav-search-item-info">
+                              <span className="nav-search-item-title">{p.name}</span>
+                              <span className="nav-search-item-sub">
+                                {catMeta?.label || "Fresh Catch"} • {formatINR(toINR(p.pricePerKg))} / kg
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                      {navCategorySearchResults.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          className="nav-search-item"
+                          onClick={() => {
+                            setNavSearchFocused(false);
+                            toggleCategoryExpand(cat.id, true);
+                            scrollToSection(null, cat.targetSection);
+                          }}
+                        >
+                          <Image
+                            src={cat.image}
+                            alt={cat.label}
+                            width={34}
+                            height={34}
+                            className="nav-search-thumb"
+                          />
+                          <div className="nav-search-item-info">
+                            <span className="nav-search-item-title">{cat.label}</span>
+                            <span className="nav-search-item-sub">Category • View all items</span>
+                          </div>
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Right: Navigation Links & Login / Cart Actions */}
+            <div className="nav-right-cluster">
+              <ul className={`nav-links ${mobileMenuOpen ? "mobile-open" : ""}`}>
+                <li>
+                  <a
+                    href="#hero"
+                    onClick={(e) => scrollToSection(e, "hero")}
+                  >
+                    <svg className="nav-item-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                      <polyline points="9 22 9 12 15 12 15 22" />
+                    </svg>
+                    <span>Home</span>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#todays-special"
+                    onClick={(e) => scrollToSection(e, "todays-special")}
+                  >
+                    <svg className="nav-item-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                    <span>Fresh Catch</span>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#category-showcase"
+                    className={activeNavMenu === "category" ? "active" : ""}
+                    aria-expanded={activeNavMenu === "category"}
+                    onClick={handleCategoryNavClick}
+                  >
+                    <svg className="nav-item-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="7" height="7" rx="1" />
+                      <rect x="14" y="3" width="7" height="7" rx="1" />
+                      <rect x="3" y="14" width="7" height="7" rx="1" />
+                      <rect x="14" y="14" width="7" height="7" rx="1" />
+                    </svg>
+                    <span>Category</span>
+                    <svg className="nav-chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#delivery"
+                    onClick={(e) => scrollToSection(e, "delivery")}
+                  >
+                    <svg className="nav-item-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                    <span>Delivery</span>
+                  </a>
+                </li>
+              </ul>
+
+              <div className="nav-actions">
+                <button
+                  type="button"
+                  className="nav-login-btn"
+                  onClick={() => {
+                    setAuthError(null);
+                    setShowAuthModal(true);
+                  }}
+                  aria-label={currentUser ? "Account" : "Login"}
+                >
+                  <svg className="nav-item-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                  <span>
+                    {currentUser
+                      ? currentUser.name
+                        ? currentUser.name.split(" ")[0]
+                        : currentUser.phone.slice(-4)
+                      : "Login"}
+                  </span>
+                </button>
+
+                <button
+                  className="nav-cart-btn"
+                  onClick={() => {
+                    setActiveNavMenu(null);
+                    setCartOpen(true);
+                  }}
+                  id="cart-toggle-btn"
+                  aria-label="Open shopping cart"
+                >
+                  <svg className="nav-item-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="9" cy="21" r="1" />
+                    <circle cx="20" cy="21" r="1" />
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                  </svg>
+                  <span>Cart</span>
+                  {cart.length > 0 && (
+                    <span className={`nav-cart-badge ${cartBadgeAnimate ? "animate" : ""}`}>
+                      {cart.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  className="nav-mobile-toggle"
+                  onClick={() => {
+                    setActiveNavMenu(null);
+                    setNavLocationOpen(false);
+                    setNavSearchFocused(false);
+                    setMobileMenuOpen(!mobileMenuOpen);
+                  }}
+                  aria-label="Toggle menu"
+                >
+                  <span />
+                  <span />
+                  <span />
+                </button>
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        {/* ===== TWO-COLUMN MEGA-DROPDOWN MENU ===== */}
+        {activeNavMenu && (
+          <div className="mega-dropdown-panel" role="region" aria-label="Seafood categories menu">
+            {/* Left Column (White Background) */}
+            <div className="mega-dropdown-left">
+              {megaMenuCategories.map((category) => {
+                const isActive = category.id === selectedMegaCategoryObj.id;
+                const firstCatProd = products.find(
+                  (p) => normalizeAdminCategory(p.category) === category.id
+                );
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    className={`mega-category-item ${isActive ? "active" : ""}`}
+                    onMouseEnter={() => setActiveMegaCategory(category.id)}
+                    onFocus={() => setActiveMegaCategory(category.id)}
+                    onClick={() => {
+                      setActiveMegaCategory(category.id);
+                      scrollToSection(null, category.targetSection);
+                    }}
+                  >
+                    <span className="mega-category-thumb-wrap">
+                      <Image
+                        src={firstCatProd?.image || category.image}
+                        alt={category.label}
+                        width={34}
+                        height={34}
+                        className="mega-category-thumb"
+                        unoptimized
+                      />
+                    </span>
+                    <span className="mega-category-label">{category.label}</span>
+                    <span className="mega-category-arrow" aria-hidden="true">›</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right Column (#F8F8F8 Light Gray Background) */}
+            <div className="mega-dropdown-right">
+              <div className="mega-right-header">
+                <h4>{selectedMegaCategoryObj.label}</h4>
+              </div>
+
+              <div className="mega-subitems-list">
+                {selectedMegaCategoryProducts.length > 0 ? (
+                  selectedMegaCategoryProducts.map((prod) => (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      className="mega-subitem-btn"
+                      onClick={() => scrollToAdminProduct(prod)}
+                    >
+                      <span className="mega-subitem-name">{prod.name}</span>
+                    </button>
+                  ))
+                ) : (
+                  <div style={{ fontSize: "0.84rem", color: "#64748b", padding: "8px 4px" }}>
+                    No items listed in this category yet.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* ===== HERO SECTION ===== */}
       <section className="hero" id="hero">
@@ -702,20 +2182,20 @@ export default function HomePage() {
         <div className="hero-content">
           <div className="hero-badge">
             <span className="hero-badge-dot" />
-            Fresh catch available now • Jaalari Peta
+            Fresh catch available now • Fishing Harbour
           </div>
           <h1>
             Fresh From <span className="highlight">Vizag Waters</span> to Your Doorstep
           </h1>
           <p className="hero-subtitle">
-            Directly from Jaalari Peta&apos;s fishermans. From the boats of the Bay of Bengal to
+            Directly from Fishing Harbour&apos;s fishermans. From the boats of the Bay of Bengal to
             your kitchen — same-day delivery across Vizag with ice-packed freshness guaranteed.
           </p>
           <div className="hero-cta-group">
-            <a href="#catalog" onClick={(e) => scrollToSection(e, "catalog")} className="btn-primary">
+            <a href="#todays-special" onClick={(e) => scrollToSection(e, "todays-special")} className="btn-primary">
               <Image
-                src="/images/fish.png"
-                alt="Fish Logo"
+                src="/images/bella_ciao_round.png"
+                alt="Bella Ciao SeaFooods"
                 width={24}
                 height={24}
                 className="btn-marlin-icon"
@@ -736,149 +2216,255 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ===== TODAY'S SPECIAL ===== */}
-      {todaysSpecial && (
-        <section className="todays-special-section" id="todays-special">
-          <div className="special-card animate-on-scroll">
-            <div className="special-image-wrapper">
-              <Image
-                src={todaysSpecial.image || PRODUCT_IMAGES[todaysSpecial.id] || "/images/salmon.png"}
-                alt={todaysSpecial.name}
-                fill
-                style={{ objectFit: "cover" }}
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                unoptimized
-              />
-              <span className="special-badge">⚡ Today&apos;s Special</span>
-              {!todaysSpecial.isInStock && (
-                <span className="product-stock-badge out-of-stock" style={{ position: "absolute", top: "1rem", left: "1rem", zIndex: 3 }}>
-                  <span className="dot" />
-                  Out of stock
-                </span>
-              )}
-            </div>
-            <div className="special-info">
-              <span className="special-label">
-                {todaysSpecial.isInStock ? "⭐ Limited Stock — High Market Availability" : "❌ Currently Out of Stock"}
-              </span>
-              <h3>{todaysSpecial.name}</h3>
-              <p className="special-description">{todaysSpecial.description}</p>
-              <div className="special-actions">
-                <div className="special-price-row">
-                  <div className="special-price">
-                    <span className="price-value">{formatINR(toINR(todaysSpecial.pricePerKg))}</span>
-                    <span className="price-unit">per kg</span>
-                  </div>
-                  <div className="product-qty-controls special-qty-controls">
-                    <button
-                      className="qty-btn"
-                      onClick={() => updateQuantity(todaysSpecial.id, -0.5)}
-                      disabled={!todaysSpecial.isInStock}
-                      aria-label="Decrease quantity"
-                    >
-                      −
-                    </button>
-                    <span className="qty-value">{(quantities[todaysSpecial.id] || 1).toFixed(1)} kg</span>
-                    <button
-                      className="qty-btn"
-                      onClick={() => updateQuantity(todaysSpecial.id, 0.5)}
-                      disabled={!todaysSpecial.isInStock}
-                      aria-label="Increase quantity"
-                    >
-                      +
-                    </button>
-                  </div>
+      {/* ===== FRESH CATCH (HORIZONTAL SCROLLABLE: TUNA & ALL ITEMS) ===== */}
+      {catchOfTheDayProducts.length > 0 && (
+        <section className="licious-catch-section" id="todays-special" aria-label="Fresh Catch">
+          <div className="licious-categories-container">
+            <div className="licious-category-block">
+              <div className="licious-category-header">
+                <div className="licious-category-title-group">
+                  <div className="licious-catch-kicker">⚡ Today&apos;s Harbour Catch</div>
+                  <h2 className="licious-category-title">Fresh Catch</h2>
+                  <p className="licious-category-subtitle">
+                    Fresh Yellowfin Tuna &amp; daily boat-fresh seafood direct from Visakhapatnam Fishing Harbour
+                  </p>
                 </div>
-                <button
-                  className="special-add-btn"
-                  onClick={(e) => {
-                    createRipple(e);
-                    todaysSpecial.isInStock && addToCart(todaysSpecial);
-                  }}
-                  disabled={!todaysSpecial.isInStock}
-                  id="special-add-btn"
-                >
-                  {todaysSpecial.isInStock ? "🛒 Add to Cart" : "Out of Stock"}
-                </button>
+
+                <div className="licious-category-actions">
+                  {!expandedCategories["todays-special"] && (
+                    <div className="licious-scroll-arrows">
+                      <button
+                        type="button"
+                        className="licious-arrow-btn"
+                        onClick={() => scrollCategoryRow("todays-special", "left")}
+                        aria-label="Scroll Fresh Catch left"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        className="licious-arrow-btn"
+                        onClick={() => scrollCategoryRow("todays-special", "right")}
+                        aria-label="Scroll Fresh Catch right"
+                      >
+                        ›
+                      </button>
+                    </div>
+                  )}
+
+                  {expandedCategories["todays-special"] ? (
+                    <button
+                      type="button"
+                      className="licious-close-btn"
+                      onClick={() => toggleCategoryExpand("todays-special", false)}
+                    >
+                      ✕ Close
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="licious-view-btn"
+                      onClick={() => toggleCategoryExpand("todays-special", true)}
+                    >
+                      View
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div
+                ref={(el) => {
+                  categoryRowRefs.current["todays-special"] = el;
+                }}
+                className={expandedCategories["todays-special"] ? "licious-expanded-grid" : "licious-row-track"}
+              >
+                {catchOfTheDayProducts.map((product) => (
+                  <div
+                    key={product.id}
+                    role="button"
+                    tabIndex={0}
+                    className={`licious-item-card licious-catch-card clickable ${
+                      highlightedTargetId === `product-${product.id}` ? "highlighted" : ""
+                    }`}
+                    id={`product-${product.id}`}
+                    onClick={() => openItemDetailsModal(product, "Fresh Catch")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openItemDetailsModal(product, "Fresh Catch");
+                      }
+                    }}
+                  >
+                    <div className="licious-item-image-wrap">
+                      <Image
+                        src={product.image || PRODUCT_IMAGES[product.id] || "/images/cod.png"}
+                        alt={product.name}
+                        fill
+                        style={{ objectFit: "cover", objectPosition: "center" }}
+                        sizes="(max-width: 768px) 228px, 280px"
+                        className="licious-item-image"
+                        unoptimized
+                      />
+                    </div>
+
+                    <div className="licious-item-body">
+                      <h3 className="licious-item-name">{product.name}</h3>
+                      <p className="licious-catch-desc">{product.description}</p>
+
+                      <div className="licious-item-footer">
+                        <div className="licious-item-price">
+                          {formatINR(toINR(product.pricePerKg))} <span>/ kg</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="licious-show-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openItemDetailsModal(product, "Fresh Catch");
+                          }}
+                        >
+                          Show
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* ===== PRODUCT CATALOG ===== */}
-      <section className="section catalog-section" id="catalog">
-        <div className="section-header animate-on-scroll">
-          <h2>
-            Our <span className="accent">Fresh Catch</span>
-          </h2>
-          <p>Handpicked daily from the Bay of Bengal. Every fish guaranteed fresh from the fisherman.</p>
-          <div className="section-line" />
-        </div>
+      {/* ===== LICIOUS-STYLE CATEGORY ROWS (SYNCED LIVE FROM ADMIN INVENTORY) ===== */}
+      <section className="licious-categories-section" id="category-showcase" aria-label="Shop seafood by category">
+        <div className="licious-categories-container">
+          {SEAFOOD_CATEGORIES.map((category) => {
+            const categoryProducts = products.filter(
+              (p) => normalizeAdminCategory(p.category) === category.id
+            );
+            if (categoryProducts.length === 0) return null;
 
-        <div className="catalog-grid">
-          {regularProducts.map((product, index) => (
-            <div
-              key={product.id}
-              className="product-card animate-on-scroll"
-              style={{ animationDelay: `${index * 0.1}s` }}
-              id={`product-${product.id}`}
-            >
-              <div className="product-card-image">
-                <Image
-                  src={product.image || PRODUCT_IMAGES[product.id] || "/images/cod.png"}
-                  alt={product.name}
-                  fill
-                  style={{ objectFit: "cover" }}
-                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                  unoptimized
-                />
-                <span className={`product-stock-badge ${!product.isInStock ? "out-of-stock" : ""}`}>
-                  <span className="dot" />
-                  {product.isInStock ? `${product.stockKg} kg left` : "Out of stock"}
-                </span>
-              </div>
-              <div className="product-card-body">
-                <h3 className="product-card-name">{product.name}</h3>
-                <p className="product-card-desc">{product.description}</p>
-                <div className="product-card-footer">
-                  <div className="product-price">
-                    {formatINR(toINR(product.pricePerKg))} <span>/ kg</span>
+            const isExpanded = Boolean(expandedCategories[category.id]);
+            return (
+              <div
+                key={category.id}
+                className="licious-category-block"
+                id={`category-${category.id}`}
+              >
+                <div className="licious-category-header">
+                  <div className="licious-category-title-group">
+                    <h2 className="licious-category-title">{category.label}</h2>
+                    <p className="licious-category-subtitle">{category.subtitle}</p>
                   </div>
-                  <div className="product-qty-controls">
-                    <button
-                      className="qty-btn"
-                      onClick={() => updateQuantity(product.id, -0.5)}
-                      disabled={!product.isInStock}
-                      aria-label="Decrease quantity"
-                    >
-                      −
-                    </button>
-                    <span className="qty-value">{(quantities[product.id] || 1).toFixed(1)} kg</span>
-                    <button
-                      className="qty-btn"
-                      onClick={() => updateQuantity(product.id, 0.5)}
-                      disabled={!product.isInStock}
-                      aria-label="Increase quantity"
-                    >
-                      +
-                    </button>
+
+                  <div className="licious-category-actions">
+                    {!isExpanded && (
+                      <div className="licious-scroll-arrows">
+                        <button
+                          type="button"
+                          className="licious-arrow-btn"
+                          onClick={() => scrollCategoryRow(category.id, "left")}
+                          aria-label={`Scroll ${category.label} left`}
+                        >
+                          ‹
+                        </button>
+                        <button
+                          type="button"
+                          className="licious-arrow-btn"
+                          onClick={() => scrollCategoryRow(category.id, "right")}
+                          aria-label={`Scroll ${category.label} right`}
+                        >
+                          ›
+                        </button>
+                      </div>
+                    )}
+
+                    {isExpanded ? (
+                      <button
+                        type="button"
+                        className="licious-close-btn"
+                        onClick={() => toggleCategoryExpand(category.id, false)}
+                      >
+                        ✕ Close
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="licious-view-btn"
+                        onClick={() => toggleCategoryExpand(category.id, true)}
+                      >
+                        View
+                      </button>
+                    )}
                   </div>
                 </div>
-                <button
-                  className="add-to-cart-btn"
-                  onClick={(e) => {
-                    createRipple(e);
-                    addToCart(product);
+
+                <div
+                  ref={(el) => {
+                    categoryRowRefs.current[category.id] = el;
                   }}
-                  disabled={!product.isInStock}
-                  id={`add-${product.id}`}
+                  className={isExpanded ? "licious-expanded-grid" : "licious-row-track"}
                 >
-                  🛒 Add to Cart
-                </button>
+                  {categoryProducts.map((product) => {
+                    const domId = `cat-prod-${product.id}`;
+                    const displayImage =
+                      product.image || PRODUCT_IMAGES[product.id] || category.image;
+                    const displayPrice = `${formatINR(toINR(product.pricePerKg))} / kg`;
+
+                    return (
+                      <div
+                        key={product.id}
+                        id={domId}
+                        role="button"
+                        tabIndex={0}
+                        className={`licious-item-card clickable ${
+                          highlightedTargetId === domId ? "highlighted" : ""
+                        }`}
+                        onClick={() => openItemDetailsModal(product, category.label)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openItemDetailsModal(product, category.label);
+                          }
+                        }}
+                      >
+                        <div className="licious-item-image-wrap">
+                          <Image
+                            src={displayImage}
+                            alt={product.name}
+                            fill
+                            style={{ objectFit: "cover", objectPosition: "center" }}
+                            sizes="(max-width: 768px) 228px, 256px"
+                            className="licious-item-image"
+                            unoptimized
+                          />
+                        </div>
+
+                        <div className="licious-item-body">
+                          <h3 className="licious-item-name">{product.name}</h3>
+                          <p className="licious-catch-desc">{product.description}</p>
+
+                          <div className="licious-item-footer">
+                            <span className="licious-item-price">{displayPrice}</span>
+                            <button
+                              type="button"
+                              className="licious-show-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openItemDetailsModal(product, category.label);
+                              }}
+                            >
+                              Show
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -932,101 +2518,471 @@ export default function HomePage() {
       />
       <aside className={`cart-panel ${cartOpen ? "open" : ""}`} id="cart-panel">
         <div className="cart-header">
-          <h2>🛒 Your Cart {cart.length > 0 && `(${cart.length})`}</h2>
+          <h2>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="9" cy="21" r="1" />
+              <circle cx="20" cy="21" r="1" />
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+            </svg>
+            Cart &amp; Orders
+          </h2>
           <button className="cart-close-btn" onClick={() => setCartOpen(false)} aria-label="Close cart">
-            ✕
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        {/* E-commerce Segmented Tabs: Cart Items vs Ordered Items */}
+        <div className="cart-tabs" role="tablist" aria-label="Cart and orders">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={cartTab === "cart"}
+            className={`cart-tab-btn ${cartTab === "cart" ? "active" : ""}`}
+            onClick={() => setCartTab("cart")}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="9" cy="21" r="1" />
+              <circle cx="20" cy="21" r="1" />
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+            </svg>
+            For Ordering ({cart.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={cartTab === "orders"}
+            className={`cart-tab-btn ${cartTab === "orders" ? "active" : ""}`}
+            onClick={() => setCartTab("orders")}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+              <line x1="12" y1="22.08" x2="12" y2="12" />
+            </svg>
+            My Orders ({orderHistory.length})
           </button>
         </div>
 
         <div className="cart-body">
-          {cart.length === 0 ? (
-            <div className="cart-empty">
-              <span className="cart-empty-icon">🐠</span>
-              <p>Your cart is empty</p>
-              <span>Add some fresh fish from our catalog!</span>
-            </div>
-          ) : (
-            cart.map((item) => (
-              <div key={item.product.id} className="cart-item" id={`cart-item-${item.product.id}`}>
-                <div className="cart-item-header">
-                  <span className="cart-item-name">{item.product.name}</span>
+          {cartTab === "cart" ? (
+            cart.length === 0 ? (
+              <div className="cart-empty">
+                <span className="cart-empty-icon" aria-hidden="true">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="9" cy="21" r="1" />
+                    <circle cx="20" cy="21" r="1" />
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                  </svg>
+                </span>
+                <p>Your cart is empty</p>
+                <span>Add fresh catch or category items to start ordering!</span>
+                <div className="cart-empty-actions">
                   <button
-                    className="cart-item-remove"
-                    onClick={() => removeFromCart(item.product.id)}
-                    aria-label={`Remove ${item.product.name}`}
+                    type="button"
+                    className="cart-empty-cta"
+                    onClick={() => {
+                      setCartOpen(false);
+                      scrollToSection(null, "todays-special");
+                    }}
                   >
-                    ✕ Remove
+                    Browse Fresh Catch
                   </button>
-                </div>
-                <div className="cart-item-details">
-                  <div className="cart-item-qty-row">
-                    <div className="product-qty-controls cart-qty-controls">
-                      <button
-                        className="qty-btn small"
-                        onClick={() => updateCartItemQuantity(item.product.id, -0.5)}
-                        aria-label="Decrease quantity"
-                      >
-                        −
-                      </button>
-                      <span className="qty-value">{item.quantityKg.toFixed(1)} kg</span>
-                      <button
-                        className="qty-btn small"
-                        onClick={() => updateCartItemQuantity(item.product.id, 0.5)}
-                        aria-label="Increase quantity"
-                      >
-                        +
-                      </button>
-                    </div>
-                    <span className="cart-item-unit-price">
-                      × {formatINR(toINR(item.product.pricePerKg))}
-                    </span>
-                  </div>
-                  <span className="cart-item-line-total">
-                    {formatINR(toINR(item.product.pricePerKg) * item.quantityKg)}
-                  </span>
-                </div>
-                <div className="cart-item-options">
-                  <div className="toggle-group">
-                    <span className="toggle-label">Processing</span>
-                    <div className="toggle-switch">
-                      <button
-                        className={`toggle-option ${item.processingType === "whole" ? "active" : ""}`}
-                        onClick={() => updateCartItemOption(item.product.id, "processingType", "whole")}
-                      >
-                        🐟 Whole
-                      </button>
-                      <button
-                        className={`toggle-option ${item.processingType === "cut" ? "active" : ""}`}
-                        onClick={() => updateCartItemOption(item.product.id, "processingType", "cut")}
-                      >
-                        🔪 Cut
-                      </button>
-                    </div>
-                  </div>
-                  <div className="toggle-group">
-                    <span className="toggle-label">Packaging</span>
-                    <div className="toggle-switch">
-                      <button
-                        className={`toggle-option ${item.packagingType === "ice" ? "active" : ""}`}
-                        onClick={() => updateCartItemOption(item.product.id, "packagingType", "ice")}
-                      >
-                        🧊 Ice Pack
-                      </button>
-                      <button
-                        className={`toggle-option ${item.packagingType === "normal" ? "active" : ""}`}
-                        onClick={() => updateCartItemOption(item.product.id, "packagingType", "normal")}
-                      >
-                        📦 Normal
-                      </button>
-                    </div>
-                  </div>
+                  {orderHistory.length > 0 && (
+                    <button
+                      type="button"
+                      className="cart-empty-secondary"
+                      onClick={() => setCartTab("orders")}
+                    >
+                      View My Orders ({orderHistory.length})
+                    </button>
+                  )}
                 </div>
               </div>
-            ))
+            ) : (
+              <>
+                <div className="cart-subbar">
+                  <span className="cart-subbar-count">
+                    {cart.length} {cart.length === 1 ? "item" : "items"} ready to order
+                  </span>
+                  <button type="button" className="cart-clear-btn" onClick={clearCart}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                    Clear Cart
+                  </button>
+                </div>
+
+                {cart.map((item) => (
+                  <div key={item.product.id} className="cart-item" id={`cart-item-${item.product.id}`}>
+                    <div className="cart-item-top">
+                      <div className="cart-item-thumb-wrap">
+                        <Image
+                          src={item.product.image || PRODUCT_IMAGES[item.product.id] || "/images/cod.png"}
+                          alt={item.product.name}
+                          fill
+                          style={{ objectFit: "cover", objectPosition: "center" }}
+                          sizes="58px"
+                          unoptimized
+                        />
+                      </div>
+                      <div className="cart-item-title-col">
+                        <div className="cart-item-header">
+                          <span className="cart-item-name">{item.product.name}</span>
+                          <button
+                            type="button"
+                            className="cart-item-remove"
+                            onClick={() => removeFromCart(item.product.id)}
+                            aria-label={`Remove ${item.product.name}`}
+                          >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            </svg>
+                            Remove
+                          </button>
+                        </div>
+                        <div className="cart-item-details">
+                          <div className="cart-item-qty-row">
+                            <div className="product-qty-controls cart-qty-controls">
+                              <button
+                                type="button"
+                                className="qty-btn small"
+                                onClick={() => updateCartItemQuantity(item.product.id, -0.5)}
+                                aria-label="Decrease quantity"
+                              >
+                                −
+                              </button>
+                              <span className="qty-value">{item.quantityKg.toFixed(1)} kg</span>
+                              <button
+                                type="button"
+                                className="qty-btn small"
+                                onClick={() => updateCartItemQuantity(item.product.id, 0.5)}
+                                aria-label="Increase quantity"
+                              >
+                                +
+                              </button>
+                            </div>
+                            <span className="cart-item-unit-price">
+                              × {formatINR(toINR(item.product.pricePerKg))}
+                            </span>
+                          </div>
+                          <span className="cart-item-line-total">
+                            {formatINR(toINR(item.product.pricePerKg) * item.quantityKg)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="cart-item-options">
+                      <div className="toggle-group">
+                        <span className="toggle-label">Edit Processing</span>
+                        <div className="toggle-switch">
+                          <button
+                            type="button"
+                            className={`toggle-option ${item.processingType === "whole" ? "active" : ""}`}
+                            onClick={() => updateCartItemOption(item.product.id, "processingType", "whole")}
+                          >
+                            Whole
+                          </button>
+                          <button
+                            type="button"
+                            className={`toggle-option ${item.processingType === "cut" ? "active" : ""}`}
+                            onClick={() => updateCartItemOption(item.product.id, "processingType", "cut")}
+                          >
+                            Cut
+                          </button>
+                        </div>
+                      </div>
+                      <div className="toggle-group">
+                        <span className="toggle-label">Edit Packaging</span>
+                        <div className="toggle-switch">
+                          <button
+                            type="button"
+                            className={`toggle-option ${item.packagingType === "ice" ? "active" : ""}`}
+                            onClick={() => updateCartItemOption(item.product.id, "packagingType", "ice")}
+                          >
+                            Ice Pack
+                          </button>
+                          <button
+                            type="button"
+                            className={`toggle-option ${item.packagingType === "normal" ? "active" : ""}`}
+                            onClick={() => updateCartItemOption(item.product.id, "packagingType", "normal")}
+                          >
+                            Normal
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )
+          ) : orderHistory.length === 0 ? (
+            <div className="cart-empty">
+              <span className="cart-empty-icon" aria-hidden="true">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                  <line x1="12" y1="22.08" x2="12" y2="12" />
+                </svg>
+              </span>
+              <p>No orders placed yet</p>
+              <span>Your placed orders will appear here so you can view, edit, cancel, or reorder anytime.</span>
+              <button
+                type="button"
+                className="cart-empty-cta"
+                onClick={() => setCartTab("cart")}
+              >
+                Go to Cart
+              </button>
+            </div>
+          ) : (
+            <div className="orders-history-list">
+              {orderHistory.map((ord) => {
+                const isEditing = editingOrderId === ord.id && editingOrderDraft;
+                const displayOrder = isEditing ? editingOrderDraft : ord;
+                const formattedDate = new Date(ord.createdAt).toLocaleString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                });
+
+                return (
+                  <div key={ord.id} className="order-history-card">
+                    <div className="order-history-top">
+                      <div>
+                        <span className="order-history-id">Order #{ord.id}</span>
+                        <span className="order-history-date">{formattedDate}</span>
+                      </div>
+                      <span className={`order-history-status ${ord.status === "Cancelled" ? "cancelled" : ""}`}>
+                        {ord.status}
+                      </span>
+                    </div>
+
+                    <div className="order-history-meta">
+                      <span className="order-meta-item">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                          <circle cx="12" cy="7" r="4" />
+                        </svg>
+                        {ord.customerName} • {ord.customerPhone}
+                      </span>
+                      <span className="order-meta-item">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                          <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        {ord.deliveryAreaName}
+                      </span>
+                    </div>
+
+                    {isEditing ? (
+                      <div className="order-edit-panel">
+                        <div className="order-edit-items">
+                          {displayOrder.items.map((it) => (
+                            <div key={it.product.id} className="order-edit-item-row">
+                              <div className="order-edit-item-top">
+                                <strong>{it.product.name}</strong>
+                                <button
+                                  type="button"
+                                  className="cart-item-remove"
+                                  onClick={() => removeDraftItem(it.product.id)}
+                                >
+                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                  </svg>
+                                  Remove
+                                </button>
+                              </div>
+                              <div className="order-edit-item-controls">
+                                <div className="product-qty-controls cart-qty-controls">
+                                  <button
+                                    type="button"
+                                    className="qty-btn small"
+                                    onClick={() => updateDraftItemQuantity(it.product.id, -0.5)}
+                                    aria-label="Decrease ordered item quantity"
+                                  >
+                                    −
+                                  </button>
+                                  <span className="qty-value">{it.quantityKg.toFixed(1)} kg</span>
+                                  <button
+                                    type="button"
+                                    className="qty-btn small"
+                                    onClick={() => updateDraftItemQuantity(it.product.id, 0.5)}
+                                    aria-label="Increase ordered item quantity"
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                                <span className="cart-item-line-total">
+                                  {formatINR(toINR(it.product.pricePerKg) * it.quantityKg)}
+                                </span>
+                              </div>
+                              <div className="cart-item-options">
+                                <div className="toggle-group">
+                                  <span className="toggle-label">Processing</span>
+                                  <div className="toggle-switch">
+                                    <button
+                                      type="button"
+                                      className={`toggle-option ${it.processingType === "whole" ? "active" : ""}`}
+                                      onClick={() => updateDraftItemOption(it.product.id, "processingType", "whole")}
+                                    >
+                                      Whole
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`toggle-option ${it.processingType === "cut" ? "active" : ""}`}
+                                      onClick={() => updateDraftItemOption(it.product.id, "processingType", "cut")}
+                                    >
+                                      Cut
+                                    </button>
+                                  </div>
+                                </div>
+                                <div className="toggle-group">
+                                  <span className="toggle-label">Packaging</span>
+                                  <div className="toggle-switch">
+                                    <button
+                                      type="button"
+                                      className={`toggle-option ${it.packagingType === "ice" ? "active" : ""}`}
+                                      onClick={() => updateDraftItemOption(it.product.id, "packagingType", "ice")}
+                                    >
+                                      Ice
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`toggle-option ${it.packagingType === "normal" ? "active" : ""}`}
+                                      onClick={() => updateDraftItemOption(it.product.id, "packagingType", "normal")}
+                                    >
+                                      Normal
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="order-edit-address">
+                          <label htmlFor={`edit-addr-${ord.id}`}>Edit Delivery Address</label>
+                          <textarea
+                            id={`edit-addr-${ord.id}`}
+                            value={displayOrder.deliveryAddress}
+                            onChange={(e) =>
+                              setEditingOrderDraft((prev) =>
+                                prev ? { ...prev, deliveryAddress: e.target.value } : prev
+                              )
+                            }
+                          />
+                        </div>
+
+                        <div className="order-edit-total">
+                          <span>Updated Total:</span>
+                          <strong>{formatINR(displayOrder.grandTotal)}</strong>
+                        </div>
+
+                        <div className="order-history-actions">
+                          <button type="button" className="order-action-btn primary" onClick={saveEditedOrder}>
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                            Save Changes
+                          </button>
+                          <button
+                            type="button"
+                            className="order-action-btn"
+                            onClick={() => {
+                              setEditingOrderId(null);
+                              setEditingOrderDraft(null);
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="order-history-items">
+                          {ord.items.map((it) => (
+                            <div key={it.product.id} className="order-history-item-row">
+                              <span>
+                                <strong>{it.product.name}</strong> ({it.quantityKg.toFixed(1)} kg •{" "}
+                                {it.processingType === "cut" ? "Cut" : "Whole"} •{" "}
+                                {it.packagingType === "ice" ? "Ice" : "Normal"})
+                              </span>
+                              <span>{formatINR(toINR(it.product.pricePerKg) * it.quantityKg)}</span>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="order-history-address">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                            <polyline points="9 22 9 12 15 12 15 22" />
+                          </svg>
+                          <span>{ord.deliveryAddress}</span>
+                        </div>
+
+                        <div className="order-history-total-row">
+                          <span>Grand Total (incl. delivery &amp; packing)</span>
+                          <strong>{formatINR(ord.grandTotal)}</strong>
+                        </div>
+
+                        <div className="order-history-actions">
+                          {ord.status !== "Cancelled" && (
+                            <button
+                              type="button"
+                              className="order-action-btn primary"
+                              onClick={() => startEditingOrder(ord)}
+                            >
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                              </svg>
+                              Edit Order
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="order-action-btn"
+                            onClick={() => reorderFromHistory(ord)}
+                          >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <polyline points="23 4 23 10 17 10" />
+                              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                            </svg>
+                            Reorder
+                          </button>
+                          {ord.status !== "Cancelled" && (
+                            <button
+                              type="button"
+                              className="order-action-btn danger"
+                              onClick={() => cancelOrderFromHistory(ord.id)}
+                            >
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="15" y1="9" x2="9" y2="15" />
+                                <line x1="9" y1="9" x2="15" y2="15" />
+                              </svg>
+                              Cancel
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
 
-        {cart.length > 0 && (
+        {cartTab === "cart" && cart.length > 0 && (
           <div className="cart-footer">
             {/* Delivery Area Searchable Selector */}
             <div className="delivery-area-select" ref={areaSelectRef}>
@@ -1034,7 +2990,12 @@ export default function HomePage() {
                 Delivery Area <span style={{ color: "#ef4444" }}>*</span>
               </label>
               <div className="searchable-area-input-wrapper">
-                <span className="search-area-icon">📍</span>
+                <span className="search-area-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                </span>
                 <input
                   id="delivery-area-input"
                   type="text"
@@ -1101,7 +3062,7 @@ export default function HomePage() {
                               setIsAreaDropdownOpen(false);
                             }}
                           >
-                            <span>➕ Use &quot;{areaSearchTerm.trim()}&quot; as Custom Area</span>
+                            <span>+ Use &quot;{areaSearchTerm.trim()}&quot; as Custom Area</span>
                             <span style={{ fontSize: "0.75rem", opacity: 0.85 }}>------</span>
                           </div>
                         )}
@@ -1141,7 +3102,7 @@ export default function HomePage() {
                               setIsAreaDropdownOpen(false);
                             }}
                           >
-                            <span>📍 {othersArea.name}</span>
+                            <span>{othersArea.name}</span>
                             <span style={{ fontSize: "0.8rem" }}>------</span>
                           </div>
                         )}
@@ -1178,8 +3139,8 @@ export default function HomePage() {
                     style={{
                       width: "100%",
                       padding: "8px 12px",
-                      background: "#ffffff",
-                      border: "1px solid #0277bd",
+                      background: "rgba(255, 255, 255, 0.95)",
+                      border: "1px solid rgba(2, 119, 189, 0.25)",
                       borderRadius: "var(--radius-md)",
                       fontSize: "0.875rem",
                       color: "var(--text-primary)",
@@ -1191,7 +3152,12 @@ export default function HomePage() {
 
             {/* Fulfillment Info */}
             <div className="fulfillment-info">
-              <span className="info-icon">🕐</span>
+              <span className="info-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              </span>
               <span>
                 <strong>{getFulfillmentLabel(fulfillmentTier)}</strong> — {getFulfillmentDescription(fulfillmentTier)}
               </span>
@@ -1205,12 +3171,12 @@ export default function HomePage() {
               </div>
               {cuttingFee > 0 && (
                 <div className="cart-summary-row">
-                  <span>🔪 Cutting Charges</span>
+                  <span>Cutting Charges</span>
                   <span>{formatINR(cuttingFee)}</span>
                 </div>
               )}
               <div className="cart-summary-row">
-                <span>{cart.length > 0 && cart.some(i => i.packagingType === "ice") ? "🧊 Ice Pack" : "📦 Normal Pack"} Packaging</span>
+                <span>{cart.length > 0 && cart.some(i => i.packagingType === "ice") ? "Ice Pack" : "Normal Pack"} Packaging</span>
                 <span>{formatINR(packagingFee)}</span>
               </div>
               <div className="cart-summary-row">
@@ -1223,14 +3189,47 @@ export default function HomePage() {
                     : formatINR(deliveryFee)}
                 </span>
               </div>
+              {isQualifyingRewardOrder && (
+                <div className="cart-summary-row cart-reward-row">
+                  <span>{rewardConfig.title} (Order #{nextUserOrderNumber})</span>
+                  <span>
+                    {rewardDiscountInr > 0
+                      ? `-${formatINR(rewardDiscountInr)}`
+                      : rewardConfig.offerBadge || "Applied"}
+                  </span>
+                </div>
+              )}
               <div className="cart-summary-row total">
                 <span>Grand Total</span>
                 <span className="summary-value">{formatINR(grandTotal)}</span>
               </div>
+              {currentUser && rewardConfig.enabled && !isQualifyingRewardOrder && (
+                <p className="cart-loyalty-hint">
+                  Order #{nextUserOrderNumber} of {rewardInterval} — {ordersUntilNextReward - 1 === 0 ? "next order after this" : `${ordersUntilNextReward - 1} more order(s) after this`} unlocks {rewardConfig.title}.
+                </p>
+              )}
             </div>
 
             {/* Checkout Form */}
-            {!checkoutMode ? (
+            {!currentUser ? (
+              <div className="checkout-auth-gate">
+                <p className="checkout-validation-msg" style={{ margin: "0 0 0.75rem" }}>
+                  Please log in or create an account with your phone number to place an order.
+                </p>
+                <button
+                  type="button"
+                  className="place-order-btn"
+                  onClick={() => {
+                    setPendingCheckoutAfterAuth(true);
+                    setAuthError(null);
+                    setShowAuthModal(true);
+                  }}
+                  id="proceed-checkout-btn"
+                >
+                  Login / Sign Up to Order →
+                </button>
+              </div>
+            ) : !checkoutMode ? (
               <button
                 className="place-order-btn"
                 onClick={() => setCheckoutMode(true)}
@@ -1280,13 +3279,30 @@ export default function HomePage() {
                 </div>
                 <div className="form-group">
                   <label htmlFor="payment-method">Payment Method</label>
-                  <select
+                  <button
+                    type="button"
                     id="payment-method"
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className={`payment-method-card ${paymentMethod === "Cash on Delivery" ? "selected" : ""}`}
+                    onClick={() => setPaymentMethod("Cash on Delivery")}
+                    aria-pressed={paymentMethod === "Cash on Delivery"}
                   >
-                    <option value="Cash on Delivery">💵 Cash on Delivery</option>
-                  </select>
+                    <span className="payment-method-icon" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="2" y="6" width="20" height="12" rx="2" />
+                        <circle cx="12" cy="12" r="2.5" />
+                        <path d="M6 12h.01M18 12h.01" />
+                      </svg>
+                    </span>
+                    <span className="payment-method-info">
+                      <strong>Cash on Delivery</strong>
+                      <small>Pay at your doorstep when your catch arrives</small>
+                    </span>
+                    <span className="payment-method-check" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </span>
+                  </button>
                 </div>
                 <div className="form-group">
                   <label htmlFor="special-instructions">Special Instructions (Optional)</label>
@@ -1299,8 +3315,8 @@ export default function HomePage() {
                 </div>
 
                 {!isCheckoutValid && (
-                  <p style={{ fontSize: "0.825rem", color: "#f59e0b", margin: "0.25rem 0 0.75rem", textAlign: "center" }}>
-                    ⚠️ Please fill in all required fields (*) to place your order.
+                  <p className="checkout-validation-msg">
+                    Please fill in all required fields (*) to place your order.
                   </p>
                 )}
 
@@ -1330,7 +3346,7 @@ export default function HomePage() {
                   disabled={orderPlacing || !isCheckoutValid}
                   id="place-order-btn"
                 >
-                  {orderPlacing ? "Placing Order..." : `🎣 Place Order — ${formatINR(grandTotal)}`}
+                  {orderPlacing ? "Placing Order..." : `Place Order — ${formatINR(grandTotal)}`}
                 </button>
               </div>
             )}
@@ -1339,53 +3355,766 @@ export default function HomePage() {
       </aside>
 
       {/* ===== ORDER SUCCESS MODAL ===== */}
-      {orderSuccess && (
-        <div className="success-overlay" id="success-modal">
-          <div className="success-modal">
-            <div className="success-icon-badge-container">
-              <div className="success-icon-halo" />
-              <div className="success-icon-circle">
-                <span>🌊</span>
-                <span className="success-check-badge">✅</span>
+      {orderSuccess && (() => {
+        const confirmedOrder =
+          orderHistory.find((o) => o.id === orderSuccess.orderId) ?? orderHistory[0];
+        return (
+          <div className="success-overlay" id="success-modal" role="dialog" aria-modal="true" aria-labelledby="success-modal-title">
+            <div className="success-modal">
+              <div className="success-header-band">
+                <div className="success-badge-seal" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </div>
+                <span className="success-eyebrow">Order Confirmed</span>
+                <h3 className="success-title" id="success-modal-title">
+                  Thank You for Your Order
+                </h3>
+                <p className="success-subtitle">
+                  Your fresh catch order has been received by our dispatch team at Fishing Harbour.
+                </p>
+              </div>
+
+              <div className="success-body-wrap">
+                {orderSuccess.rewardApplied ? (
+                  <div className="success-reward-banner" role="status">
+                    <div className="success-reward-top">
+                      <span className="success-reward-pill">
+                        Order #{orderSuccess.userOrderNumber} Reward Unlocked
+                      </span>
+                      {orderSuccess.rewardDiscountInr ? (
+                        <strong className="success-reward-saved">
+                          Saved {formatINR(orderSuccess.rewardDiscountInr)}
+                        </strong>
+                      ) : null}
+                    </div>
+                    <h4 className="success-reward-title">
+                      {orderSuccess.rewardTitle || rewardConfig.title}
+                    </h4>
+                    <p className="success-reward-desc">
+                      {orderSuccess.rewardDetails || rewardConfig.description}
+                    </p>
+                  </div>
+                ) : currentUser && rewardConfig.enabled && orderSuccess.userOrderNumber ? (
+                  <div className="success-reward-progress">
+                    Order #{orderSuccess.userOrderNumber} complete —{" "}
+                    <strong>
+                      {rewardInterval - (orderSuccess.userOrderNumber % rewardInterval) === rewardInterval
+                        ? 0
+                        : rewardInterval - (orderSuccess.userOrderNumber % rewardInterval)}
+                    </strong>{" "}
+                    more order(s) until your next {rewardConfig.title}.
+                  </div>
+                ) : null}
+
+                <div className="success-receipt-card">
+                  <div className="success-receipt-top">
+                    <div className="success-order-id-block">
+                      <span className="success-meta-label">Order Reference</span>
+                      <strong className="success-order-pill">#{orderSuccess.orderId}</strong>
+                    </div>
+                    <span className="success-status-chip">Confirmed</span>
+                  </div>
+
+                  {confirmedOrder && (
+                    <div className="success-receipt-rows">
+                      <div className="success-receipt-row">
+                        <span>Items</span>
+                        <strong>
+                          {confirmedOrder.items.length}{" "}
+                          {confirmedOrder.items.length === 1 ? "item" : "items"} (
+                          {confirmedOrder.items.reduce((acc, it) => acc + it.quantityKg, 0).toFixed(1)} kg)
+                        </strong>
+                      </div>
+                      <div className="success-receipt-row">
+                        <span>Delivery Area</span>
+                        <strong>{confirmedOrder.deliveryAreaName}</strong>
+                      </div>
+                      <div className="success-receipt-row">
+                        <span>Payment Method</span>
+                        <strong>{confirmedOrder.paymentMethod}</strong>
+                      </div>
+                      {orderSuccess.rewardApplied && orderSuccess.rewardDiscountInr ? (
+                        <div className="success-receipt-row">
+                          <span>5th-Order Reward</span>
+                          <strong style={{ color: "#15803d" }}>
+                            -{formatINR(orderSuccess.rewardDiscountInr)}
+                          </strong>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
+
+                  <div className="success-total-row">
+                    <span className="success-total-label">Grand Total</span>
+                    <span className="success-total-value">{formatINR(orderSuccess.total)}</span>
+                  </div>
+                </div>
+
+                <div className="success-callout">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                  </svg>
+                  <span>
+                    We will call you shortly to verify your delivery location and confirmed arrival time.
+                  </span>
+                </div>
+
+                <div className="success-actions-group">
+                  <div className="success-primary-row">
+                    <button
+                      type="button"
+                      className="success-orders-btn"
+                      onClick={() => {
+                        setOrderSuccess(null);
+                        setCartTab("orders");
+                        setCartOpen(true);
+                      }}
+                    >
+                      View / Edit Order
+                    </button>
+                    <button
+                      type="button"
+                      className="success-close-btn"
+                      onClick={() => {
+                        setOrderSuccess(null);
+                        setCartOpen(false);
+                      }}
+                      id="success-close-btn"
+                    >
+                      Continue Shopping
+                    </button>
+                  </div>
+                  <a
+                    href={orderSuccess.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="success-whatsapp-btn"
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+                    </svg>
+                    Send Order via WhatsApp (Optional)
+                  </a>
+                </div>
               </div>
             </div>
-            <h3 className="success-title">Thank You for Your Order! 🙏</h3>
-            <p className="success-subtitle">
-              Your fresh catch order has been successfully placed and received by our admin team at Jaalari Peta.
-            </p>
-            
-            <div className="success-details-box">
-              <div className="success-order-pill">Order #{orderSuccess.orderId}</div>
-              <div className="success-total-row">
-                <span className="success-total-label">Grand Total:</span>
-                <span className="success-total-value">{formatINR(orderSuccess.total)}</span>
-              </div>
-            </div>
+          </div>
+        );
+      })()}
 
-            <p className="success-callout">
-              📞 We will call you shortly to verify your delivery location & confirmed arrival time.
-            </p>
-
-            <div className="success-actions-group">
-              <a
-                href={orderSuccess.whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="success-whatsapp-btn"
-              >
-                💬 Send via WhatsApp (Optional)
-              </a>
+      {/* ===== USER AUTH (PHONE + PASSWORD SIGN IN / SIGN UP) MODAL ===== */}
+      {showAuthModal && (
+        <div
+          className="user-auth-overlay"
+          id="user-auth-modal"
+          onClick={() => setShowAuthModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="User account authentication"
+        >
+          <div className="user-auth-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="user-auth-header">
+              <h3>{currentUser ? "Your Account" : authMode === "login" ? "Sign In" : "Create Account"}</h3>
               <button
-                className="success-close-btn"
-                onClick={() => {
-                  setOrderSuccess(null);
-                  setCartOpen(false);
-                }}
-                id="success-close-btn"
+                type="button"
+                className="user-auth-close"
+                onClick={() => setShowAuthModal(false)}
+                aria-label="Close account modal"
               >
-                Close & Continue Shopping
+                ✕
               </button>
             </div>
+
+            {currentUser ? (
+              <div className="user-auth-profile">
+                <div className="user-auth-profile-row">
+                  <span>Phone Number</span>
+                  <strong>{currentUser.phone}</strong>
+                </div>
+                {currentUser.name ? (
+                  <div className="user-auth-profile-row">
+                    <span>Name</span>
+                    <strong>{currentUser.name}</strong>
+                  </div>
+                ) : null}
+                <div className="user-auth-profile-row">
+                  <span>Placed Orders</span>
+                  <strong>{currentUser.orderCount}</strong>
+                </div>
+
+                {rewardConfig.enabled && (
+                  <div className="user-auth-reward-box">
+                    <span className="user-auth-reward-kicker">{rewardConfig.title}</span>
+                    <p>
+                      {currentUser.orderCount > 0 && (currentUser.orderCount + 1) % rewardInterval === 0
+                        ? `Your next order (#${currentUser.orderCount + 1}) qualifies for ${rewardConfig.offerBadge || rewardConfig.title}!`
+                        : `${ordersUntilNextReward} more order(s) to unlock ${rewardConfig.offerBadge || rewardConfig.title}.`}
+                    </p>
+                  </div>
+                )}
+
+                <button type="button" className="user-auth-logout-btn" onClick={handleUserLogout}>
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="user-auth-tabs" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === "login"}
+                    className={`user-auth-tab ${authMode === "login" ? "active" : ""}`}
+                    onClick={() => {
+                      setAuthMode("login");
+                      setAuthError(null);
+                    }}
+                  >
+                    Login
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === "signup"}
+                    className={`user-auth-tab ${authMode === "signup" ? "active" : ""}`}
+                    onClick={() => {
+                      setAuthMode("signup");
+                      setAuthError(null);
+                    }}
+                  >
+                    Sign Up
+                  </button>
+                </div>
+
+                <form className="user-auth-form" onSubmit={handleUserAuthSubmit}>
+                  {authMode === "signup" && (
+                    <div className="form-group">
+                      <label htmlFor="auth-name">Full Name (Optional)</label>
+                      <input
+                        id="auth-name"
+                        type="text"
+                        placeholder="Enter your name"
+                        value={authName}
+                        onChange={(e) => setAuthName(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  <div className="form-group">
+                    <label htmlFor="auth-phone">
+                      Phone Number <span style={{ color: "#ef4444" }}>*</span>
+                    </label>
+                    <input
+                      id="auth-phone"
+                      type="tel"
+                      required
+                      placeholder="10-digit mobile number"
+                      value={authPhone}
+                      onChange={(e) => setAuthPhone(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="auth-password">
+                      Password <span style={{ color: "#ef4444" }}>*</span>
+                    </label>
+                    <input
+                      id="auth-password"
+                      type="password"
+                      required
+                      minLength={4}
+                      placeholder="Minimum 4 characters"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                    />
+                  </div>
+
+                  {authError && <p className="user-auth-error">{authError}</p>}
+
+                  <button type="submit" className="user-auth-submit-btn" disabled={authSubmitting}>
+                    {authSubmitting
+                      ? "Please wait..."
+                      : authMode === "login"
+                      ? "Sign In"
+                      : "Create Account"}
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ===== ITEM DETAILS, RECIPE VIDEO & ADD TO CART MODAL ===== */}
+      {selectedItemModal && (() => {
+        const modalProduct = selectedItemModal.product;
+        const recipe =
+          modalProduct.recipe && modalProduct.recipe.steps && modalProduct.recipe.steps.length > 0
+            ? modalProduct.recipe
+            : getSeafoodRecipe(modalProduct.name, selectedItemModal.categoryLabel);
+        const totalDuration = recipe.steps.reduce((s, st) => s + st.durationSec, 0);
+        let acc = 0;
+        let activeStepIdx = 0;
+        for (let i = 0; i < recipe.steps.length; i++) {
+          if (recipeVideoTime >= acc) activeStepIdx = i;
+          acc += recipe.steps[i].durationSec;
+        }
+        const activeStep = recipe.steps[activeStepIdx] || recipe.steps[0];
+        const progressPct = Math.min(100, Math.round((recipeVideoTime / totalDuration) * 100));
+        const unitPriceInr = toINR(modalProduct.pricePerKg);
+        const estimatedSubtotal = unitPriceInr * modalQty;
+        const ytEmbedUrl = getYouTubeEmbedUrl(modalProduct.videoUrl);
+        const hasDirectVideo = Boolean(modalProduct.videoUrl && !ytEmbedUrl);
+
+        return (
+          <div
+            className="item-detail-overlay"
+            onClick={closeItemDetailsModal}
+            role="dialog"
+            aria-modal="true"
+            aria-label={modalProduct.name}
+          >
+            <div className="item-detail-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="item-detail-topbar">
+                <span className="item-detail-category-pill">{selectedItemModal.categoryLabel}</span>
+                <button
+                  type="button"
+                  className="item-detail-close"
+                  onClick={closeItemDetailsModal}
+                  aria-label="Close item details"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="item-detail-scroll">
+                {/* Top Summary */}
+                <div className="item-detail-hero">
+                  <div className="item-detail-thumb-wrap">
+                    <Image
+                      src={modalProduct.image || PRODUCT_IMAGES[modalProduct.id] || "/images/cod.png"}
+                      alt={modalProduct.name}
+                      fill
+                      style={{ objectFit: "cover", objectPosition: "center" }}
+                      sizes="220px"
+                      unoptimized
+                    />
+                  </div>
+                  <div className="item-detail-hero-info">
+                    <h2 className="item-detail-title">{modalProduct.name}</h2>
+                    <p className="item-detail-desc">{modalProduct.description}</p>
+                    {modalProduct.matter && (
+                      <div className="item-detail-matter-box">
+                        <span className="item-detail-matter-label">About This Catch</span>
+                        <p>{modalProduct.matter}</p>
+                      </div>
+                    )}
+                    <div className="item-detail-price-meta">
+                      <span className="item-detail-price">{formatINR(unitPriceInr)} <span>/ kg</span></span>
+                      <span className={`item-detail-stock ${modalProduct.isInStock ? "in" : "out"}`}>
+                        {modalProduct.isInStock ? "● Fresh & In Stock" : "● Out of Stock"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+              {/* Recipe Video Player */}
+              <div className="recipe-video-box">
+                <div className="recipe-video-header">
+                  <div>
+                    <span className="recipe-video-kicker">▶ Recipe Video Guide</span>
+                    <h3 className="recipe-video-title">{recipe.dishTitle}</h3>
+                  </div>
+                  <a
+                    href={
+                      modalProduct.videoUrl && !modalProduct.videoUrl.startsWith("data:")
+                        ? modalProduct.videoUrl
+                        : `https://www.youtube.com/results?search_query=${encodeURIComponent(recipe.dishTitle + " recipe")}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="recipe-yt-link"
+                  >
+                    Watch Full Videos on YouTube ↗
+                  </a>
+                </div>
+
+                {ytEmbedUrl ? (
+                  <div className="recipe-video-stage">
+                    <iframe
+                      src={ytEmbedUrl}
+                      title={recipe.dishTitle}
+                      className="recipe-native-video"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : hasDirectVideo ? (
+                  <div className="recipe-video-stage">
+                    <video
+                      src={modalProduct.videoUrl}
+                      controls
+                      playsInline
+                      className="recipe-native-video"
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div className={`recipe-video-stage ${recipeVideoPlaying ? "playing" : ""}`}>
+                      <Image
+                        src={modalProduct.image || PRODUCT_IMAGES[modalProduct.id] || "/images/cod.png"}
+                        alt={recipe.dishTitle}
+                        fill
+                        style={{ objectFit: "cover", objectPosition: "center" }}
+                        sizes="740px"
+                        className="recipe-video-bg-img"
+                        unoptimized
+                      />
+                      <div className="recipe-video-scrim" />
+
+                      <div className="recipe-video-overlay-content">
+                        <span className="recipe-step-pill">
+                          Step {activeStepIdx + 1} of {recipe.steps.length} • {activeStep.title}
+                        </span>
+                        <p className="recipe-step-caption">{activeStep.detail}</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="recipe-center-play-btn"
+                        onClick={() => {
+                          if (recipeVideoTime >= totalDuration) setRecipeVideoTime(0);
+                          setRecipeVideoPlaying((prev) => !prev);
+                        }}
+                        aria-label={recipeVideoPlaying ? "Pause recipe video" : "Play recipe video"}
+                      >
+                        {recipeVideoPlaying ? "⏸" : "▶"}
+                      </button>
+                    </div>
+
+                    <div className="recipe-video-controls">
+                      <button
+                        type="button"
+                        className="recipe-ctrl-btn"
+                        onClick={() => {
+                          if (recipeVideoTime >= totalDuration) setRecipeVideoTime(0);
+                          setRecipeVideoPlaying((prev) => !prev);
+                        }}
+                      >
+                        {recipeVideoPlaying ? "⏸ Pause" : "▶ Play"}
+                      </button>
+
+                      <div
+                        className="recipe-progress-track"
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                          setRecipeVideoTime(ratio * totalDuration);
+                        }}
+                        role="slider"
+                        aria-label="Recipe video timeline"
+                        aria-valuemin={0}
+                        aria-valuemax={totalDuration}
+                        aria-valuenow={Math.round(recipeVideoTime)}
+                        tabIndex={0}
+                      >
+                        <div className="recipe-progress-fill" style={{ width: `${progressPct}%` }} />
+                      </div>
+
+                      <span className="recipe-time-label">
+                        0:{String(Math.floor(recipeVideoTime)).padStart(2, "0")} / 0:{String(totalDuration).padStart(2, "0")}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* How to Cook Section */}
+              <div className="how-to-cook-box">
+                <div className="how-to-cook-meta">
+                  <span>⏱ Prep: <strong>{recipe.prepTime}</strong></span>
+                  <span>🍳 Cook: <strong>{recipe.cookTime}</strong></span>
+                  <span>🍽 Best For: <strong>{recipe.bestFor}</strong></span>
+                </div>
+
+                <div className="recipe-ingredients-row">
+                  <span className="recipe-sublabel">Key Ingredients:</span>
+                  <div className="recipe-ingredients-chips">
+                    {recipe.ingredients.map((ing) => (
+                      <span key={ing} className="recipe-ingredient-chip">{ing}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="recipe-steps-list">
+                  {recipe.steps.map((st, idx) => {
+                    let stepStart = 0;
+                    for (let j = 0; j < idx; j++) stepStart += recipe.steps[j].durationSec;
+                    return (
+                      <button
+                        key={st.title}
+                        type="button"
+                        className={`recipe-step-card ${activeStepIdx === idx ? "active" : ""}`}
+                        onClick={() => {
+                          setRecipeVideoTime(stepStart);
+                          setRecipeVideoPlaying(true);
+                        }}
+                      >
+                        <span className="recipe-step-num">{idx + 1}</span>
+                        <div className="recipe-step-text">
+                          <strong>{st.title}</strong>
+                          <p>{st.detail}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Add to Cart Everything Panel */}
+              <div className="modal-cart-box">
+                <div className="modal-cart-options">
+                  <div className="modal-option-group">
+                    <span className="modal-option-label">Quantity (Kg)</span>
+                    <div className="licious-catch-qty modal-qty-control">
+                      <button
+                        type="button"
+                        className="licious-qty-btn"
+                        disabled={!modalProduct.isInStock}
+                        onClick={() => setModalQty((q) => Math.max(0.5, Math.round((q - 0.5) * 2) / 2))}
+                        aria-label="Decrease modal quantity"
+                      >
+                        −
+                      </button>
+                      <span className="licious-qty-val">{modalQty.toFixed(1)} kg</span>
+                      <button
+                        type="button"
+                        className="licious-qty-btn"
+                        disabled={!modalProduct.isInStock}
+                        onClick={() => setModalQty((q) => Math.round((q + 0.5) * 2) / 2)}
+                        aria-label="Increase modal quantity"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="modal-option-group">
+                    <span className="modal-option-label">Processing</span>
+                    <div className="modal-pill-toggle">
+                      <button
+                        type="button"
+                        className={modalProcessing === "whole" ? "active" : ""}
+                        onClick={() => setModalProcessing("whole")}
+                      >
+                        Whole
+                      </button>
+                      <button
+                        type="button"
+                        className={modalProcessing === "cut" ? "active" : ""}
+                        onClick={() => setModalProcessing("cut")}
+                      >
+                        Cut Pieces
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="modal-option-group">
+                    <span className="modal-option-label">Packaging</span>
+                    <div className="modal-pill-toggle">
+                      <button
+                        type="button"
+                        className={modalPackaging === "ice" ? "active" : ""}
+                        onClick={() => setModalPackaging("ice")}
+                      >
+                        Ice Pack
+                      </button>
+                      <button
+                        type="button"
+                        className={modalPackaging === "normal" ? "active" : ""}
+                        onClick={() => setModalPackaging("normal")}
+                      >
+                        Normal
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="modal-cart-actions">
+                  <button
+                    type="button"
+                    className="modal-add-cart-btn"
+                    disabled={!modalProduct.isInStock}
+                    onClick={(e) => {
+                      createRipple(e);
+                      addToCartConfigured(modalProduct, modalQty, modalProcessing, modalPackaging);
+                    }}
+                  >
+                    {modalProduct.isInStock
+                      ? `Add to Cart — ${formatINR(estimatedSubtotal)}`
+                      : "Currently Out of Stock"}
+                  </button>
+                    {cart.length > 0 && (
+                      <button
+                        type="button"
+                        className="modal-open-cart-btn"
+                        onClick={() => {
+                          closeItemDetailsModal();
+                          setCartOpen(true);
+                        }}
+                      >
+                        View Cart ({cart.length}) →
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ===== USER AUTH (PHONE + PASSWORD SIGN IN / SIGN UP) MODAL ===== */}
+      {showAuthModal && (
+        <div
+          className="user-auth-overlay"
+          id="user-auth-modal"
+          onClick={() => setShowAuthModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="User account authentication"
+        >
+          <div className="user-auth-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="user-auth-header">
+              <h3>{currentUser ? "Your Account" : authMode === "login" ? "Sign In" : "Create Account"}</h3>
+              <button
+                type="button"
+                className="user-auth-close"
+                onClick={() => setShowAuthModal(false)}
+                aria-label="Close account modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            {currentUser ? (
+              <div className="user-auth-profile">
+                <div className="user-auth-profile-row">
+                  <span>Phone Number</span>
+                  <strong>{currentUser.phone}</strong>
+                </div>
+                {currentUser.name ? (
+                  <div className="user-auth-profile-row">
+                    <span>Name</span>
+                    <strong>{currentUser.name}</strong>
+                  </div>
+                ) : null}
+                <div className="user-auth-profile-row">
+                  <span>Placed Orders</span>
+                  <strong>{currentUser.orderCount}</strong>
+                </div>
+
+                {rewardConfig.enabled && (
+                  <div className="user-auth-reward-box">
+                    <span className="user-auth-reward-kicker">{rewardConfig.title}</span>
+                    <p>
+                      {currentUser.orderCount > 0 && (currentUser.orderCount + 1) % rewardInterval === 0
+                        ? `Your next order (#${currentUser.orderCount + 1}) qualifies for ${rewardConfig.offerBadge || rewardConfig.title}!`
+                        : `${ordersUntilNextReward} more order(s) to unlock ${rewardConfig.offerBadge || rewardConfig.title}.`}
+                    </p>
+                  </div>
+                )}
+
+                <button type="button" className="user-auth-logout-btn" onClick={handleUserLogout}>
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="user-auth-tabs" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === "login"}
+                    className={`user-auth-tab ${authMode === "login" ? "active" : ""}`}
+                    onClick={() => {
+                      setAuthMode("login");
+                      setAuthError(null);
+                    }}
+                  >
+                    Login
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === "signup"}
+                    className={`user-auth-tab ${authMode === "signup" ? "active" : ""}`}
+                    onClick={() => {
+                      setAuthMode("signup");
+                      setAuthError(null);
+                    }}
+                  >
+                    Sign Up
+                  </button>
+                </div>
+
+                <form className="user-auth-form" onSubmit={handleUserAuthSubmit}>
+                  {authMode === "signup" && (
+                    <div className="form-group">
+                      <label htmlFor="auth-name">Full Name (Optional)</label>
+                      <input
+                        id="auth-name"
+                        type="text"
+                        placeholder="Enter your name"
+                        value={authName}
+                        onChange={(e) => setAuthName(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  <div className="form-group">
+                    <label htmlFor="auth-phone">
+                      Phone Number <span style={{ color: "#ef4444" }}>*</span>
+                    </label>
+                    <input
+                      id="auth-phone"
+                      type="tel"
+                      required
+                      placeholder="10-digit mobile number"
+                      value={authPhone}
+                      onChange={(e) => setAuthPhone(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="auth-password">
+                      Password <span style={{ color: "#ef4444" }}>*</span>
+                    </label>
+                    <input
+                      id="auth-password"
+                      type="password"
+                      required
+                      minLength={4}
+                      placeholder="Minimum 4 characters"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                    />
+                  </div>
+
+                  {authError && <p className="user-auth-error">{authError}</p>}
+
+                  <button type="submit" className="user-auth-submit-btn" disabled={authSubmitting}>
+                    {authSubmitting
+                      ? "Please wait..."
+                      : authMode === "login"
+                      ? "Sign In"
+                      : "Create Account"}
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1396,33 +4125,33 @@ export default function HomePage() {
           <div className="footer-brand">
             <div className="footer-logo">
               <Image
-                src="/images/fish.png"
-                alt="Fish From Fisherman Logo"
-                width={36}
-                height={36}
+                src="/images/bella_ciao_round.png"
+                alt="Bella Ciao SeaFooods Logo"
+                width={42}
+                height={42}
                 className="footer-logo-img"
               />
               <span className="footer-logo-text">
-                FISH FROM <span>FISHERMAN</span>
+                BELLA CIAO <span>SEAFOOODS</span>
               </span>
             </div>
             <p>
-              Fresh fish delivered daily directly from Jaalari Peta. We bring the freshest catch
+              Fresh fish delivered daily directly from Visakhapatnam Fishing Harbour. Bella Ciao SeaFooods brings the freshest catch
               of the Bay of Bengal straight to your kitchen with same-day delivery across Vizag.
             </p>
           </div>
           <div className="footer-section">
             <h4>Contact Us</h4>
             <ul>
-              <li><a href="tel:+917569725147">📞 +91 75697 25147</a></li>
+              <li><a href="tel:+919032628352">📞 +91 90326 28352</a></li>
               <li><a href="mailto:pydirajuchinthapalli6@gmail.com">📧 pydirajuchinthapalli6@gmail.com</a></li>
-              <li><a href="#">📍 Jaalari Peta, Visakhapatnam</a></li>
-              <li><a href="https://wa.me/917569725147" target="_blank" rel="noopener noreferrer">💬 WhatsApp Order</a></li>
+              <li><a href="#">📍 Fishing Harbour, Visakhapatnam</a></li>
+              <li><a href="https://wa.me/919032628352" target="_blank" rel="noopener noreferrer">💬 WhatsApp Order</a></li>
             </ul>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} Fish From Fisherman. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} Bella Ciao SeaFooods. All rights reserved.</span>
           <span>Powered by the Bay of Bengal 🌊</span>
         </div>
       </footer>

@@ -1,14 +1,46 @@
 // ===== Types aligned with admin backend =====
 
+export type ProductCategory =
+  | 'crabs'
+  | 'prawns'
+  | 'marine-fish'
+  | 'freshwater-fish'
+  | 'fillets-steaks'
+  | 'dry-fish'
+  | 'lobsters'
+  | 'fish'
+  | 'special';
+
+export interface ProductRecipeStep {
+  title: string;
+  detail: string;
+  durationSec: number;
+}
+
+export interface ProductRecipe {
+  dishTitle: string;
+  prepTime: string;
+  cookTime: string;
+  bestFor: string;
+  ingredients: string[];
+  steps: ProductRecipeStep[];
+}
+
 export interface Product {
   id: string;
   name: string;
   description: string;
+  matter?: string;
+  tag?: string;
   pricePerKg: number;
   stockKg: number;
   isInStock: boolean;
   isTodaysSpecial: boolean;
+  category?: ProductCategory;
   image?: string;
+  videoUrl?: string;
+  recipe?: ProductRecipe;
+  updatedAt?: string;
 }
 
 export type ProcessingType = 'whole' | 'cut';
@@ -41,6 +73,26 @@ export interface OrderItem {
   packagingType: PackagingType;
 }
 
+export interface UserAccount {
+  id: string;
+  phone: string;
+  name?: string;
+  address?: string;
+  orderCount: number;
+  createdAt: string;
+}
+
+export interface RewardConfig {
+  enabled: boolean;
+  orderInterval: number;
+  title: string;
+  description: string;
+  discountType: 'percentage' | 'flat' | 'free_item';
+  discountValue: number;
+  offerBadge?: string;
+  updatedAt?: string;
+}
+
 export interface Order {
   id: string;
   customerName: string;
@@ -54,6 +106,12 @@ export interface Order {
   deliveryAddress: string;
   fulfillmentTier: FulfillmentTier;
   scheduledDeliveryTime: string;
+  userId?: string;
+  userOrderNumber?: number;
+  rewardApplied?: boolean;
+  rewardTitle?: string;
+  rewardDetails?: string;
+  rewardDiscountInr?: number;
   verificationLogs: VerificationLogEntry[];
   createdAt: string;
   updatedAt: string;
@@ -100,9 +158,9 @@ export interface DeliveryArea {
   fee: number;
 }
 
-// Pre-calculated delivery areas from Jaalari Peta, Vizag
+// Pre-calculated delivery areas from Fishing Harbour, Vizag
 export const DELIVERY_AREAS: DeliveryArea[] = [
-  { name: 'Jaalari Peta / Waltair Depot (Base)', distanceKm: 0, fee: 0 },
+  { name: 'Visakhapatnam Fishing Harbour (Base)', distanceKm: 0, fee: 0 },
   { name: "Lawson's Bay Colony", distanceKm: 2, fee: 20 },
   { name: 'Pedda Waltair / AU Campus', distanceKm: 2.5, fee: 25 },
   { name: 'Beach Road / Pandurangapuram', distanceKm: 3, fee: 30 },
@@ -147,6 +205,19 @@ export const PRODUCT_IMAGES: Record<string, string> = {
   'prod-snapper': '/images/snapper.png',
   'prod-prawns': '/images/prawns.png',
   'prod-cod': '/images/cod.png',
+  'prod-crab-blue': '/images/crabs.jpg',
+  'prod-mud-crab': '/images/mud-crab.jpg',
+  'prod-butterfly-prawns': '/images/butterfly-prawns.jpg',
+  'prod-seer': '/images/seer-fish.jpg',
+  'prod-pomfret': '/images/pomfret.jpg',
+  'prod-sardines': '/images/sardines.jpg',
+  'prod-rohu': '/images/freshwater-fish.jpg',
+  'prod-catla': '/images/freshwater-steaks.jpg',
+  'prod-dry-anchovies': '/images/dry-fish.jpg',
+  'prod-dry-prawns': '/images/dry-prawns.jpg',
+  'prod-dry-mix': '/images/dry-fish-mix.jpg',
+  'prod-lobster-whole': '/images/lobster-whole.jpg',
+  'prod-lobster-tails': '/images/lobster.jpg',
 };
 
 // Fulfillment tier logic

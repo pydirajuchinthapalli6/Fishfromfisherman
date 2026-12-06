@@ -2,18 +2,29 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Fish From Fisherman — Fresh Fish Delivered from Jaalari Peta",
+  title: "Bella Ciao SeaFooods — Fresh Seafood Delivered from Fishing Harbour",
   description:
-    "Order the freshest fish caught daily from Jaalari Peta, Visakhapatnam. Same-day delivery across Vizag. Fresh Tuna, Salmon, Red Snapper, Prawns & more — delivered to your doorstep with ice-packed freshness.",
+    "Order the freshest seafood caught daily directly from Visakhapatnam Fishing Harbour. Same-day delivery across Vizag. Fresh Fish, Prawns, Crabs & more — delivered to your doorstep with ice-packed freshness from Bella Ciao SeaFooods.",
   keywords: [
-    "Jaalari Peta fish delivery",
-    "Vizag fish delivery",
+    "Bella Ciao SeaFooods",
+    "Bella Ciao Seafoods",
+    "Fishing Harbour fish delivery",
+    "Vizag seafood delivery",
     "fresh fish Visakhapatnam",
-    "fish order online Vizag",
+    "seafood order online Vizag",
     "same day fish delivery",
     "Bay of Bengal fresh catch",
-    "Fish From Fisherman",
+    "BELLA CIAO SEAFOOODS",
   ],
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/images/bella_ciao_round.png", type: "image/png" },
+    ],
+    apple: [
+      { url: "/images/bella_ciao_round.png", type: "image/png" },
+    ],
+  },
 };
 
 export default function RootLayout({

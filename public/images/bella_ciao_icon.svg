@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE89E"/>
+      <stop offset="40%" stop-color="#D4AF37"/>
+      <stop offset="70%" stop-color="#AA771C"/>
+      <stop offset="100%" stop-color="#F3E5AB"/>
+    </linearGradient>
+    <linearGradient id="goldGlow" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#FFE082" stop-opacity="0.2"/>
+    </linearGradient>
+    <radialGradient id="goldShine" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFEFA6" stop-opacity="0.6"/>
+      <stop offset="60%" stop-color="#D4AF37" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Background circle dark luxury -->
+  <circle cx="50" cy="50" r="48" fill="#08090C" stroke="url(#goldGrad)" stroke-width="2"/>
+  <circle cx="50" cy="50" r="44" fill="none" stroke="url(#goldGrad)" stroke-width="0.75" stroke-dasharray="3,2" opacity="0.7"/>
+
+  <!-- Golden Fish Emblem -->
+  <g filter="url(#glow)">
+    <!-- Leaping Arch / Wave Crescent -->
+    <path d="M 22 55 C 22 35, 42 22, 68 24 C 62 27, 40 31, 35 50 C 33 56, 32 64, 30 70 C 26 66, 22 61, 22 55 Z" fill="url(#goldGrad)"/>
+
+    <!-- Fish Body curved -->
+    <path d="M 32 48 C 38 34, 52 30, 68 33 C 76 35, 82 40, 85 45 C 80 47, 72 45, 65 48 C 55 52, 45 62, 38 72 C 34 68, 32 58, 32 48 Z" fill="url(#goldGrad)"/>
+    
+    <!-- Fish Tail Fin -->
+    <path d="M 33 70 C 27 75, 20 80, 16 84 C 20 76, 22 72, 23 68 C 24 64, 26 61, 29 65 Z" fill="url(#goldGrad)"/>
+    <path d="M 35 72 C 35 78, 34 84, 30 88 C 31 82, 34 76, 35 72 Z" fill="url(#goldGrad)"/>
+
+    <!-- Fish Dorsal Fin -->
+    <path d="M 52 31 C 58 24, 66 22, 72 23 C 68 28, 63 30, 58 32 Z" fill="url(#goldGrad)"/>
+
+    <!-- Fish Eye -->
+    <circle cx="76" cy="40" r="2.2" fill="#0A0B0E"/>
+    <circle cx="76" cy="40" r="1" fill="#FFE57F"/>
+
+    <!-- Fish Mouth line -->
+    <path d="M 83 45 L 80 44" stroke="#0A0B0E" stroke-width="1" stroke-linecap="round"/>
+
+    <!-- Ocean Wave Crests beneath -->
+    <path d="M 18 78 Q 28 72 38 77 Q 48 82 58 76 Q 68 70 78 75 Q 85 78 88 82" stroke="url(#goldGrad)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <path d="M 24 84 Q 34 80 44 83 Q 54 86 64 82 Q 74 78 82 82" stroke="url(#goldGrad)" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="0.75"/>
+    <path d="M 32 89 Q 42 86 52 88 Q 62 90 72 87" stroke="url(#goldGrad)" stroke-width="0.8" stroke-linecap="round" fill="none" opacity="0.5"/>
+  </g>
+</svg>
