@@ -5146,3 +5146,480 @@ img {
   font-size: 0.86rem;
   margin-top: 4px;
 }
+
+/* ===== Mobile Interface Overlap & Wrapping Polish ===== */
+
+@media (max-width: 768px) {
+  .nav-search-dropdown {
+    position: fixed;
+    top: calc(var(--nav-height) + 4px);
+    left: 10px;
+    right: 10px;
+    width: auto;
+    min-width: 0;
+  }
+
+  .hero {
+    height: auto;
+    padding-bottom: 84px;
+  }
+
+  .hero-content {
+    padding: var(--space-lg) var(--space-md);
+  }
+
+  .hero-badge {
+    padding: 6px 14px;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    margin-bottom: var(--space-md);
+    max-width: 100%;
+  }
+
+  .hero h1 {
+    font-size: clamp(1.75rem, 7vw, 2.25rem);
+    line-height: 1.18;
+    margin-bottom: var(--space-md);
+  }
+
+  .hero-subtitle {
+    font-size: 0.96rem;
+    line-height: 1.55;
+    margin-bottom: var(--space-lg);
+  }
+
+  .wave-divider svg {
+    height: 48px;
+  }
+
+  .licious-item-card,
+  .licious-item-body {
+    min-width: 0;
+  }
+
+  .licious-item-name {
+    line-height: 1.28;
+    overflow-wrap: break-word;
+  }
+
+  .special-card {
+    padding: var(--space-xl) var(--space-md);
+    gap: var(--space-lg);
+  }
+
+  .footer-content {
+    grid-template-columns: 1fr;
+    gap: var(--space-xl);
+  }
+}
+
+@media (max-width: 640px) {
+  .recipe-steps-list {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-cart-options {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .modal-pill-toggle button {
+    white-space: normal;
+    line-height: 1.2;
+    padding: 7px 8px;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    text-align: center;
+    gap: 8px;
+  }
+
+  .toast {
+    width: calc(100vw - 24px);
+    max-width: 420px;
+    padding: 12px 14px;
+    font-size: 0.82rem;
+    line-height: 1.35;
+    bottom: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .mega-dropdown-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .mega-dropdown-left {
+    border-right: none;
+    border-bottom: 1px solid #E5EEF6;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .mega-category-item {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    min-width: 0;
+  }
+
+  .mega-category-label {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  .mega-dropdown-right {
+    padding: 12px 14px;
+    min-width: 0;
+  }
+
+  .mega-right-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .mega-subitem-btn {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .licious-category-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .licious-category-title-group {
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+
+  .licious-category-title {
+    line-height: 1.25;
+    overflow-wrap: break-word;
+  }
+
+  .licious-category-subtitle {
+    line-height: 1.4;
+    font-size: 0.82rem;
+  }
+
+  .licious-category-actions {
+    margin-left: auto;
+  }
+
+  .recipe-video-stage {
+    min-height: 210px;
+  }
+
+  .recipe-center-play-btn {
+    top: 26%;
+    width: 44px;
+    height: 44px;
+    font-size: 1rem;
+  }
+
+  .recipe-video-overlay-content {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .recipe-step-caption {
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+
+  .recipe-video-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar {
+    padding: 0 8px;
+  }
+
+  .nav-inner {
+    gap: 6px;
+  }
+
+  .nav-logo {
+    gap: 5px;
+    font-size: 0.8rem;
+  }
+
+  .nav-logo-img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .nav-logo-text {
+    font-size: 0.7rem;
+    line-height: 1.18;
+    max-width: 82px;
+    white-space: normal;
+  }
+
+  .nav-actions {
+    gap: 8px;
+  }
+
+  .nav-login-btn {
+    padding: 6px 8px;
+    font-size: 0.75rem;
+    max-width: 82px;
+    overflow: hidden;
+  }
+
+  .nav-login-btn span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-cart-btn {
+    padding: 6px 9px;
+    font-size: 0.76rem;
+  }
+
+  .nav-mobile-toggle {
+    padding: 6px;
+  }
+
+  .licious-categories-section,
+  .licious-catch-section {
+    padding: 2rem 12px;
+  }
+
+  .licious-expanded-grid {
+    gap: 10px;
+  }
+
+  .licious-expanded-grid .licious-item-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .licious-expanded-grid .licious-show-btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .licious-catch-price-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .licious-catch-stock {
+    max-width: calc(100% - 16px);
+    font-size: 0.66rem;
+    padding: 3px 8px;
+  }
+
+  .section {
+    padding: var(--space-2xl) 14px;
+  }
+
+  .special-card {
+    padding: var(--space-xl) 14px;
+  }
+
+  .special-info h3 {
+    font-size: 1.5rem;
+    line-height: 1.22;
+  }
+
+  .special-actions {
+    display: flex;
+    width: 100%;
+  }
+
+  .special-price .price-value {
+    font-size: 2rem;
+  }
+
+  .catalog-grid > * {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .product-card-footer {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .delivery-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+  }
+
+  .delivery-card {
+    padding: var(--space-xl) var(--space-md);
+  }
+
+  .footer {
+    padding: var(--space-2xl) 14px var(--space-lg);
+  }
+
+  .item-detail-topbar {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .item-detail-scroll {
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .item-detail-thumb-wrap {
+    height: 180px;
+  }
+
+  .item-detail-title {
+    line-height: 1.25;
+    overflow-wrap: break-word;
+  }
+
+  .modal-add-cart-btn,
+  .modal-open-cart-btn {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .cart-panel {
+    width: 100vw;
+  }
+
+  .cart-header {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .cart-header h2 {
+    font-size: 1.05rem;
+    min-width: 0;
+  }
+
+  .cart-tabs {
+    padding: 8px 14px;
+    gap: 6px;
+  }
+
+  .cart-tab-btn {
+    font-size: 0.76rem;
+    padding: 7px 6px;
+    min-width: 0;
+  }
+
+  .cart-subbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cart-item-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cart-item-name {
+    overflow-wrap: anywhere;
+  }
+
+  .cart-item-details {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cart-qty-controls .qty-value {
+    min-width: 40px;
+  }
+
+  .toggle-option {
+    white-space: normal;
+    line-height: 1.2;
+    padding: 6px 4px;
+  }
+
+  .cart-summary-row {
+    gap: 6px 10px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .cart-summary-row > span:first-child {
+    min-width: 0;
+    flex: 1 1 150px;
+    overflow-wrap: break-word;
+  }
+
+  .cart-summary-row > span:last-child {
+    flex-shrink: 0;
+    margin-left: auto;
+    text-align: right;
+  }
+
+  .order-history-top,
+  .order-history-item-row,
+  .order-history-total-row,
+  .order-edit-item-controls {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .order-action-btn {
+    min-width: calc(50% - 4px);
+  }
+
+  .success-receipt-top,
+  .success-total-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .success-receipt-row {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .success-receipt-row span {
+    white-space: normal;
+  }
+
+  .success-receipt-row strong {
+    text-align: right;
+    margin-left: auto;
+  }
+
+  .user-auth-modal {
+    padding: 16px 14px 18px;
+  }
+
+  .user-auth-profile-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .intro-brand-card {
+    padding: 28px 18px;
+  }
+
+  .intro-brand-title {
+    font-size: clamp(1.5rem, 7vw, 2.2rem);
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 375px) {
+  .nav-cart-btn > span:not(.nav-cart-badge) {
+    display: none;
+  }
+
+  .nav-logo-text {
+    font-size: 0.66rem;
+    max-width: 72px;
+  }
+}
