@@ -409,6 +409,7 @@ export default function HomePage() {
   // ----- State -----
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [deliveryAreas, setDeliveryAreas] = useState<DeliveryArea[]>(DELIVERY_AREAS);
@@ -571,6 +572,37 @@ export default function HomePage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      try {
+        const savedCart = localStorage.getItem("bella_ciao_cart");
+        if (savedCart) {
+          const parsedCart = JSON.parse(savedCart);
+          if (Array.isArray(parsedCart)) {
+            const validItems = parsedCart.filter(
+              (item): item is CartItem =>
+                Boolean(item && item.product && item.product.id && Number(item.quantityKg) > 0)
+            );
+            setCart(validItems);
+          }
+        }
+      } catch {
+        // Ignore storage read errors
+      } finally {
+        setCartHydrated(true);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!cartHydrated) return;
+    try {
+      localStorage.setItem("bella_ciao_cart", JSON.stringify(cart));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [cart, cartHydrated]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -4080,6 +4112,7 @@ export default function HomePage() {
         <MobileBottomNav
           activeTab={activeBottomTab}
           categoryOpen={activeNavMenu === "category"}
+          cartCount={cart.length}
           onSelectHome={() => {
             setActiveBottomTab("home");
             scrollToSection(null, "hero");
@@ -4103,6 +4136,11 @@ export default function HomePage() {
           onSelectDelivery={() => {
             setActiveBottomTab("delivery");
             scrollToSection(null, "delivery");
+          }}
+          onOpenCart={() => {
+            setActiveNavMenu(null);
+            setMobileMenuOpen(false);
+            setCartOpen(true);
           }}
         />
       )}
