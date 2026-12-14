@@ -5742,10 +5742,6 @@ img {
 }
 
 @media (max-width: 768px) {
-  .nav-mobile-toggle {
-    display: none;
-  }
-
   .mega-close-mobile {
     display: inline-flex;
   }

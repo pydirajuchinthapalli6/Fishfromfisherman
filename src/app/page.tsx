@@ -435,6 +435,7 @@ export default function HomePage() {
   const navContainerRef = useRef<HTMLDivElement>(null);
   const navSearchInputRef = useRef<HTMLInputElement>(null);
   const categoryRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const lastMegaPointerTypeRef = useRef<string>("mouse");
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -449,6 +450,7 @@ export default function HomePage() {
         setActiveNavMenu(null);
         setNavLocationOpen(false);
         setNavSearchFocused(false);
+        setMobileMenuOpen(false);
       }
     }
     function handleEscape(event: KeyboardEvent) {
@@ -456,6 +458,7 @@ export default function HomePage() {
         setActiveNavMenu(null);
         setNavLocationOpen(false);
         setNavSearchFocused(false);
+        setMobileMenuOpen(false);
         setSelectedItemModal(null);
         setRecipeVideoPlaying(false);
       }
@@ -2007,16 +2010,20 @@ export default function HomePage() {
                     key={category.id}
                     type="button"
                     className={`mega-category-item ${isActive ? "active" : ""}`}
+                    onPointerDown={(e) => {
+                      lastMegaPointerTypeRef.current = e.pointerType || "touch";
+                    }}
                     onPointerEnter={(e) => {
                       if (e.pointerType === "mouse") {
                         setActiveMegaCategory(category.id);
                       }
                     }}
                     onClick={() => {
-                      const isMobileViewport =
-                        typeof window !== "undefined" &&
-                        (window.innerWidth <= 768 || window.matchMedia("(hover: none)").matches);
-                      if (isMobileViewport && activeMegaCategory !== category.id) {
+                      const isTouchOrMobile =
+                        lastMegaPointerTypeRef.current !== "mouse" ||
+                        (typeof window !== "undefined" &&
+                          (window.innerWidth <= 768 || window.matchMedia("(hover: none)").matches));
+                      if (isTouchOrMobile && activeMegaCategory !== category.id) {
                         setActiveMegaCategory(category.id);
                         return;
                       }
