@@ -1,12 +1,14 @@
 // ===== Types aligned with admin backend =====
 
 export type ProductCategory =
+  | 'fresh-catch'
+  | 'sea-fish'
   | 'crabs'
   | 'prawns'
+  | 'dry-fish'
   | 'marine-fish'
   | 'freshwater-fish'
   | 'fillets-steaks'
-  | 'dry-fish'
   | 'lobsters'
   | 'fish'
   | 'special';

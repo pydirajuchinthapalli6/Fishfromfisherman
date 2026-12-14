@@ -41,24 +41,31 @@ function generateOrderId(): string {
 
 function normalizeAdminCategory(cat?: string): string {
   switch (cat) {
+    case "fresh-catch":
+      return "fresh-catch";
     case "crabs":
       return "crabs";
     case "prawns":
       return "prawns";
-    case "freshwater-fish":
-      return "freshwater-fish";
-    case "fillets-steaks":
-    case "special":
-      return "fillets-steaks";
     case "dry-fish":
       return "dry-fish";
-    case "lobsters":
-      return "lobsters";
+    case "sea-fish":
     case "marine-fish":
+    case "freshwater-fish":
+    case "fillets-steaks":
+    case "lobsters":
     case "fish":
+    case "special":
     default:
-      return "marine-fish";
+      return "sea-fish";
   }
+}
+
+function productMatchesCategory(product: Product, categoryId: string): boolean {
+  if (categoryId === "fresh-catch") {
+    return Boolean(product.isTodaysSpecial) || normalizeAdminCategory(product.category) === "fresh-catch";
+  }
+  return normalizeAdminCategory(product.category) === categoryId;
 }
 
 function getYouTubeEmbedUrl(url?: string): string | null {
@@ -96,98 +103,37 @@ interface SeafoodCategoryItem {
 
 const SEAFOOD_CATEGORIES: SeafoodCategoryItem[] = [
   {
-    id: "crabs",
-    label: "Crabs",
-    subtitle: "Freshly caught coastal crabs, cleaned & cut to order",
-    image: "/images/crabs.jpg",
-    targetSection: "category-crabs",
-    subItems: [
-      {
-        name: "Blue Swimmer Crab (Whole)",
-        tag: "Fresh Catch",
-        description: "Sweet, tender coastal crab meat ideal for spicy Vizag crab masala or pepper roast.",
-        priceInr: 480,
-        image: "/images/crabs.jpg",
-      },
-      {
-        name: "Mud Crab (Cleaned & Halved)",
-        tag: "Popular",
-        description: "Meaty live-caught mud crab halved and de-gilled for effortless rich curries.",
-        priceInr: 690,
-        image: "/images/mud-crab.jpg",
-      },
-      {
-        name: "Three-Spot Sea Crab",
-        description: "Delicate, naturally sweet sea crab prized for coastal rasam and garlic stir-fries.",
-        priceInr: 440,
-        image: "/images/crabs.jpg",
-      },
-      {
-        name: "Mud Crab Curry Halves",
-        description: "Thick claws and cracked shell pieces that soak up aromatic spices quickly.",
-        priceInr: 650,
-        image: "/images/mud-crab.jpg",
-      },
-    ],
-  },
-  {
-    id: "prawns",
-    label: "Prawns",
-    subtitle: "Sweet & crunchy Bay of Bengal prawns",
-    image: "/images/prawns.png",
-    targetSection: "category-prawns",
-    subItems: [
-      {
-        name: "Jumbo Tiger Prawns",
-        tag: "Bestseller",
-        description: "Freshly harvested prawns, sweet and crunchy. Ideal for butter garlic or Vizag masala.",
-        priceInr: 2324,
-        image: "/images/prawns.png",
-        productId: "prod-prawns",
-      },
-      {
-        name: "Butterfly Garlic-Ready Prawns",
-        tag: "Zero Waste",
-        description: "Deveined, tail-on butterfly prawns ready for pan-searing, grilling, or golden fry.",
-        priceInr: 580,
-        image: "/images/butterfly-prawns.jpg",
-      },
-      {
-        name: "White Prawns (Cleaned & Deveined)",
-        description: "Juicy, mild sea prawns cleaned to zero waste for quick curries and biryani.",
-        priceInr: 520,
-        image: "/images/butterfly-prawns.jpg",
-      },
-      {
-        name: "King Prawns Harbour Pack",
-        tag: "Premium",
-        description: "Plump deep-water king prawns with firm bite, perfect for tandoori skewers.",
-        priceInr: 1150,
-        image: "/images/prawns.png",
-      },
-      {
-        name: "Endu Royyalu (Sun-Dried Prawns)",
-        description: "Traditional coastal sun-dried prawns adding bold umami depth to curries and chutneys.",
-        priceInr: 340,
-        image: "/images/dry-prawns.jpg",
-      },
-    ],
-  },
-  {
-    id: "marine-fish",
-    label: "Marine Fish",
-    subtitle: "Wild ocean catch direct from Visakhapatnam Harbour",
-    image: "/images/snapper.png",
-    targetSection: "category-marine-fish",
+    id: "fresh-catch",
+    label: "Fresh Catch",
+    subtitle: "Fresh Yellowfin Tuna & daily boat-fresh seafood direct from Visakhapatnam Fishing Harbour",
+    image: "/images/tuna.png",
+    targetSection: "todays-special",
     subItems: [
       {
         name: "Fresh Yellowfin Tuna",
         tag: "Boat Fresh",
-        description: "Deep-sea Bay of Bengal catch with rich flavor, great for steaks, curries, or sashimi.",
+        description: "Caught daily in the deep waters of the Bay of Bengal. Rich in flavor, perfect for steaks or sashimi.",
         priceInr: 2034,
         image: "/images/tuna.png",
         productId: "prod-tuna",
       },
+      {
+        name: "Jumbo Tiger Prawns",
+        tag: "Bestseller",
+        description: "Freshly harvested prawns, sweet and crunchy. Ideal for butter garlic or Vizag-style masala.",
+        priceInr: 2324,
+        image: "/images/prawns.png",
+        productId: "prod-prawns",
+      },
+    ],
+  },
+  {
+    id: "sea-fish",
+    label: "Sea Fish",
+    subtitle: "Wild Bay of Bengal sea fish steaks, fillets & coastal catch",
+    image: "/images/snapper.png",
+    targetSection: "category-sea-fish",
+    subItems: [
       {
         name: "Red Snapper (Whole / Curry Cut)",
         description: "Sweet, mild white flesh with firm texture — delicious grilled or simmered in tamarind curry.",
@@ -217,83 +163,49 @@ const SEAFOOD_CATEGORIES: SeafoodCategoryItem[] = [
     ],
   },
   {
-    id: "freshwater-fish",
-    label: "Freshwater Fish",
-    subtitle: "Tender river & freshwater curry cuts",
-    image: "/images/freshwater-fish.jpg",
-    targetSection: "category-freshwater-fish",
+    id: "crabs",
+    label: "Crabs",
+    subtitle: "Freshly caught coastal crabs, cleaned & cut to order",
+    image: "/images/crabs.jpg",
+    targetSection: "category-crabs",
     subItems: [
       {
-        name: "Rohu Curry Cuts (Bengali Cut)",
-        tag: "Daily Fresh",
-        description: "Soft, flaky freshwater cuts trimmed for traditional mustard, tomato, or gongura curries.",
-        priceInr: 260,
-        image: "/images/freshwater-fish.jpg",
+        name: "Blue Swimmer Crab (Whole)",
+        tag: "Fresh Catch",
+        description: "Sweet, tender coastal crab meat ideal for spicy Vizag crab masala or pepper roast.",
+        priceInr: 480,
+        image: "/images/crabs.jpg",
       },
       {
-        name: "Catla Steaks & Head Cuts",
-        description: "Rich, succulent river fish steaks ideal for slow-simmered Andhra fish pulusu.",
-        priceInr: 280,
-        image: "/images/freshwater-steaks.jpg",
-      },
-      {
-        name: "Boneless Freshwater Fillets",
-        tag: "Zero Bone",
-        description: "Clean skinless white fillets with zero bones — kid-friendly and quick to pan-fry.",
-        priceInr: 420,
-        image: "/images/cod.png",
-      },
-      {
-        name: "Korameenu / Murrel Curry Cuts",
+        name: "Mud Crab (Cleaned & Halved)",
         tag: "Popular",
-        description: "Mild, meaty freshwater delicacy with delicate texture and rich natural broth.",
-        priceInr: 590,
-        image: "/images/freshwater-steaks.jpg",
+        description: "Meaty live-caught mud crab halved and de-gilled for effortless rich curries.",
+        priceInr: 690,
+        image: "/images/mud-crab.jpg",
       },
     ],
   },
   {
-    id: "fillets-steaks",
-    label: "Fillets & Steaks",
-    subtitle: "Boneless fillets & gourmet grill steaks",
-    image: "/images/salmon.png",
-    targetSection: "category-fillets-steaks",
+    id: "prawns",
+    label: "Prawns",
+    subtitle: "Sweet & crunchy Bay of Bengal prawns",
+    image: "/images/prawns.png",
+    targetSection: "category-prawns",
     subItems: [
       {
-        name: "Atlantic Salmon Fillet",
-        tag: "Today's Special",
-        description: "Sashimi-grade skin-on salmon fillet packed with omega-3 for pan-searing or baking.",
-        priceInr: 1659,
-        image: "/images/salmon.png",
-        targetSection: "todays-special",
-        productId: "prod-salmon",
+        name: "Jumbo Tiger Prawns",
+        tag: "Bestseller",
+        description: "Freshly harvested prawns, sweet and crunchy. Ideal for butter garlic or Vizag masala.",
+        priceInr: 2324,
+        image: "/images/prawns.png",
+        productId: "prod-prawns",
       },
       {
-        name: "Pacific Cod Fillet",
-        tag: "Boneless",
-        description: "Flaky white fish fillet with a mild, clean taste — perfect for batter fry or herb roast.",
-        priceInr: 1370,
-        image: "/images/cod.png",
-        productId: "prod-cod",
-      },
-      {
-        name: "Yellowfin Tuna Sashimi Steaks",
-        description: "Thick, meaty centre-cut tuna steaks great for pepper-crusted searing or grilling.",
-        priceInr: 2034,
-        image: "/images/tuna.png",
-        productId: "prod-tuna",
-      },
-      {
-        name: "Vanjaram / Kingfish Steaks",
-        description: "Cleanly sliced boneless-edge kingfish steaks ready for marinade and tawa sear.",
-        priceInr: 780,
-        image: "/images/seer-fish.jpg",
-      },
-      {
-        name: "Red Snapper Grill Cuts",
-        description: "Firm, sweet snapper portions ideal for lemon-butter grilling and coastal curries.",
-        priceInr: 620,
-        image: "/images/snapper.png",
+        name: "Butterfly Garlic-Ready Prawns",
+        tag: "Zero Waste",
+        description: "Deveined, tail-on butterfly prawns ready for pan-searing, grilling, or golden fry.",
+        priceInr: 580,
+        image: "/images/butterfly-prawns.jpg",
       },
     ],
   },
@@ -316,53 +228,6 @@ const SEAFOOD_CATEGORIES: SeafoodCategoryItem[] = [
         description: "Aromatic sun-dried prawns cleaned and sorted for brinjal, gongura, or tomato curry.",
         priceInr: 340,
         image: "/images/dry-prawns.jpg",
-      },
-      {
-        name: "Dry Coastal Fish Slices",
-        description: "Traditionally cured and sun-dried sea fish slices with rich coastal flavor.",
-        priceInr: 480,
-        image: "/images/dry-fish-mix.jpg",
-      },
-      {
-        name: "Sun-Dried Ribbon Fish (Savallu)",
-        description: "Crisp sun-cured coastal ribbon fish pieces trimmed for spicy garlic-chilli fry.",
-        priceInr: 390,
-        image: "/images/dry-fish-mix.jpg",
-      },
-    ],
-  },
-  {
-    id: "lobsters",
-    label: "Lobsters",
-    subtitle: "Luxury live-catch rock lobsters & split tails",
-    image: "/images/lobster.jpg",
-    targetSection: "category-lobsters",
-    subItems: [
-      {
-        name: "Spiny Rock Lobster (Whole)",
-        tag: "Premium",
-        description: "Whole coastal rock lobster with rich, sweet tail and claw meat for gourmet feasts.",
-        priceInr: 1290,
-        image: "/images/lobster-whole.jpg",
-      },
-      {
-        name: "Split Lobster Tails",
-        tag: "Grill Ready",
-        description: "Cleanly split lobster tails ready to baste with garlic herb butter and broil.",
-        priceInr: 1450,
-        image: "/images/lobster.jpg",
-      },
-      {
-        name: "Butter-Garlic Ready Lobster Halves",
-        description: "Halved and cleaned rock lobster portions ideal for tandoor, oven grill, or roast.",
-        priceInr: 1380,
-        image: "/images/lobster.jpg",
-      },
-      {
-        name: "Harbour Slipper Lobster (Cleaned)",
-        description: "Sweet, firm coastal slipper lobster meat prized for spicy pepper masala and butter roast.",
-        priceInr: 1050,
-        image: "/images/lobster-whole.jpg",
       },
     ],
   },
@@ -1228,8 +1093,10 @@ export default function HomePage() {
   }, []);
 
   // ----- Calculations -----
-  // Fresh Catch shows ONLY items selected in Admin Inventory (`isTodaysSpecial === true`)
-  const catchOfTheDayProducts = products.filter((p) => p.isTodaysSpecial);
+  // Fresh Catch shows items marked for Fresh Catch or assigned to Fresh Catch category
+  const catchOfTheDayProducts = products.filter(
+    (p) => p.isTodaysSpecial || normalizeAdminCategory(p.category) === "fresh-catch"
+  );
 
   const itemsTotal = cart.reduce((sum, item) => sum + toINR(item.product.pricePerKg) * item.quantityKg, 0);
   const cuttingFee = cart.reduce(
@@ -1636,7 +1503,7 @@ export default function HomePage() {
       setActiveNavMenu(null);
     } else {
       setActiveNavMenu("category");
-      setActiveMegaCategory(SEAFOOD_CATEGORIES[0].id);
+      setActiveMegaCategory(megaMenuCategories[0]?.id || SEAFOOD_CATEGORIES[0].id);
     }
   };
 
@@ -1658,15 +1525,15 @@ export default function HomePage() {
   };
 
   const activeCategories = SEAFOOD_CATEGORIES.filter((cat) =>
-    products.some((p) => normalizeAdminCategory(p.category) === cat.id)
+    products.some((p) => productMatchesCategory(p, cat.id))
   );
   const megaMenuCategories = activeCategories.length > 0 ? activeCategories : SEAFOOD_CATEGORIES;
 
   const selectedMegaCategoryObj =
     megaMenuCategories.find((cat) => cat.id === activeMegaCategory) || megaMenuCategories[0];
 
-  const selectedMegaCategoryProducts = products.filter(
-    (p) => normalizeAdminCategory(p.category) === selectedMegaCategoryObj.id
+  const selectedMegaCategoryProducts = products.filter((p) =>
+    productMatchesCategory(p, selectedMegaCategoryObj.id)
   );
 
   const navCityDisplay =
@@ -1976,7 +1843,10 @@ export default function HomePage() {
                           className="nav-search-item"
                           onClick={() => {
                             setNavSearchFocused(false);
-                            toggleCategoryExpand(cat.id, true);
+                            toggleCategoryExpand(
+                              cat.id === "fresh-catch" ? "todays-special" : cat.id,
+                              true
+                            );
                             scrollToSection(null, cat.targetSection);
                           }}
                         >
@@ -2129,17 +1999,27 @@ export default function HomePage() {
             <div className="mega-dropdown-left">
               {megaMenuCategories.map((category) => {
                 const isActive = category.id === selectedMegaCategoryObj.id;
-                const firstCatProd = products.find(
-                  (p) => normalizeAdminCategory(p.category) === category.id
+                const firstCatProd = products.find((p) =>
+                  productMatchesCategory(p, category.id)
                 );
                 return (
                   <button
                     key={category.id}
                     type="button"
                     className={`mega-category-item ${isActive ? "active" : ""}`}
-                    onMouseEnter={() => setActiveMegaCategory(category.id)}
-                    onFocus={() => setActiveMegaCategory(category.id)}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === "mouse") {
+                        setActiveMegaCategory(category.id);
+                      }
+                    }}
                     onClick={() => {
+                      const isMobileViewport =
+                        typeof window !== "undefined" &&
+                        (window.innerWidth <= 768 || window.matchMedia("(hover: none)").matches);
+                      if (isMobileViewport && activeMegaCategory !== category.id) {
+                        setActiveMegaCategory(category.id);
+                        return;
+                      }
                       setActiveMegaCategory(category.id);
                       scrollToSection(null, category.targetSection);
                     }}
@@ -2370,7 +2250,7 @@ export default function HomePage() {
       {/* ===== LICIOUS-STYLE CATEGORY ROWS (SYNCED LIVE FROM ADMIN INVENTORY) ===== */}
       <section className="licious-categories-section" id="category-showcase" aria-label="Shop seafood by category">
         <div className="licious-categories-container">
-          {SEAFOOD_CATEGORIES.map((category) => {
+          {SEAFOOD_CATEGORIES.filter((cat) => cat.id !== "fresh-catch").map((category) => {
             const categoryProducts = products.filter(
               (p) => normalizeAdminCategory(p.category) === category.id
             );
@@ -4210,7 +4090,7 @@ export default function HomePage() {
               setActiveNavMenu(null);
             } else {
               setActiveNavMenu("category");
-              setActiveMegaCategory(SEAFOOD_CATEGORIES[0].id);
+              setActiveMegaCategory(megaMenuCategories[0]?.id || SEAFOOD_CATEGORIES[0].id);
             }
           }}
           onSelectDelivery={() => {
