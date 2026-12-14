@@ -2733,6 +2733,14 @@ img {
   color: var(--coral-highlight);
 }
 
+.cart-scroll-region {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .cart-body {
   flex: 1;
   min-height: 0;
@@ -5742,6 +5750,28 @@ img {
 }
 
 @media (max-width: 768px) {
+  .cart-panel {
+    width: 100vw;
+  }
+
+  .cart-scroll-region {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  .cart-scroll-region .cart-body {
+    flex: 0 0 auto;
+    overflow-y: visible;
+    padding: 14px;
+  }
+
+  .cart-scroll-region .cart-footer {
+    max-height: none;
+    overflow-y: visible;
+    padding: 16px 14px calc(24px + env(safe-area-inset-bottom));
+  }
+
   .mega-close-mobile {
     display: inline-flex;
   }

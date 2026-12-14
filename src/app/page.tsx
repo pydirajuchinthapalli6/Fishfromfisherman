@@ -2517,6 +2517,7 @@ export default function HomePage() {
           </button>
         </div>
 
+        <div className="cart-scroll-region">
         <div className="cart-body">
           {cartTab === "cart" ? (
             cart.length === 0 ? (
@@ -3303,6 +3304,7 @@ export default function HomePage() {
             )}
           </div>
         )}
+        </div>
       </aside>
 
       {/* ===== ORDER SUCCESS MODAL ===== */}
