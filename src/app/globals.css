@@ -4103,7 +4103,7 @@ img {
   position: fixed;
   bottom: var(--space-xl);
   left: 50%;
-  transform: translateX(-50%) translateY(100px);
+  transform: translateX(-50%) translateY(160px);
   padding: var(--space-md) var(--space-xl);
   background: rgba(13, 59, 102, 0.95);
   border: 1px solid rgba(100, 181, 246, 0.3);
@@ -4116,12 +4116,18 @@ img {
   font-size: 0.9rem;
   font-weight: 500;
   color: #ffffff;
-  transition: transform var(--transition-spring);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform var(--transition-spring), opacity 0.2s ease, visibility 0.2s ease;
   box-shadow: var(--shadow-xl);
 }
 
 .toast.show {
   transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .toast-icon {
@@ -5680,12 +5686,12 @@ img {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  height: 56px;
-  padding: 4px 2px;
+  gap: 4px;
+  height: 58px;
+  padding: 5px 4px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: #475569;
   font-family: var(--font-body);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
