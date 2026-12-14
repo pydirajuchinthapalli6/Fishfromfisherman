@@ -34,8 +34,23 @@ export async function PUT(req: Request) {
     if (!orderId) {
       return NextResponse.json({ error: 'orderId is required' }, { status: 400 });
     }
-    const updated = await d1DbService.updateOrder(orderId, body);
-    return NextResponse.json({ success: updated, orderId });
+    const result = await d1DbService.updateOrder(orderId, body);
+    if (result.blocked) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: result.error,
+          currentStatus: result.currentStatus,
+        },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({
+      success: result.success,
+      orderId,
+      currentStatus: result.currentStatus,
+      ...(result.error ? { error: result.error } : {}),
+    });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }

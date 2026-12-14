@@ -302,9 +302,12 @@ export class D1DataService {
     return createdOrder;
   }
 
-  async updateOrder(orderId: string, updates: Record<string, unknown>): Promise<boolean> {
+  async updateOrder(
+    orderId: string,
+    updates: Record<string, unknown>
+  ): Promise<{ success: boolean; blocked?: boolean; currentStatus?: string; error?: string }> {
     const d1 = getD1Binding();
-    if (!d1) return false;
+    if (!d1) return { success: false, error: 'Database unavailable.' };
     try {
       const current = await d1
         .prepare(`SELECT * FROM orders WHERE id = ?`)
@@ -317,7 +320,22 @@ export class D1DataService {
           delivery_address: string;
           status: string;
         }>();
-      if (!current) return false;
+      if (!current) return { success: false, error: 'Order not found.' };
+
+      const normalizedCurrentStatus = String(current.status || 'pending_verification').trim().toLowerCase();
+      const isPendingVerification =
+        normalizedCurrentStatus === 'pending_verification' ||
+        normalizedCurrentStatus === 'pending verification';
+
+      if (!isPendingVerification) {
+        return {
+          success: false,
+          blocked: true,
+          currentStatus: current.status,
+          error: 'Order has already been accepted by the store and cannot be modified or cancelled.',
+        };
+      }
+
       const now = new Date().toISOString();
       const nextItemsJson = updates.items ? JSON.stringify(updates.items) : current.items_json;
       const nextItemsTotal = updates.itemsTotal !== undefined ? Number(updates.itemsTotal) : current.items_total;
@@ -328,10 +346,10 @@ export class D1DataService {
       await d1.prepare(
         `UPDATE orders SET items_json = ?, items_total = ?, delivery_fee = ?, grand_total = ?, delivery_address = ?, status = ?, updated_at = ? WHERE id = ?`
       ).bind(nextItemsJson, nextItemsTotal, nextDeliveryFee, nextGrandTotal, nextAddress, nextStatus, now, orderId).run();
-      return true;
+      return { success: true, currentStatus: nextStatus };
     } catch (err) {
       console.error("[Userpage D1 Error] updateOrder:", err);
-      return false;
+      return { success: false, error: 'Failed to update order.' };
     }
   }
 
@@ -476,6 +494,70 @@ export class D1DataService {
     }
   }
 
+  async updateUserProfile(
+    userId: string | undefined,
+    phone: string | undefined,
+    updates: { name?: string; address?: string; newPassword?: string }
+  ): Promise<{ user?: UserAccount; error?: string }> {
+    const d1 = getD1Binding();
+    if (!d1) return { error: 'Database unavailable.' };
+    try {
+      await this.ensureLoyaltySchema(d1);
+      const normPhone = phone ? normalizePhone(phone) : '';
+      const existing = userId
+        ? await d1
+            .prepare(`SELECT id, phone, name, address, order_count as orderCount, created_at as createdAt FROM users WHERE id = ?`)
+            .bind(userId)
+            .first<UserAccount>()
+        : normPhone
+        ? await d1
+            .prepare(`SELECT id, phone, name, address, order_count as orderCount, created_at as createdAt FROM users WHERE phone = ?`)
+            .bind(normPhone)
+            .first<UserAccount>()
+        : null;
+
+      if (!existing) {
+        return { error: 'User account not found.' };
+      }
+
+      if (updates.newPassword !== undefined && updates.newPassword.length > 0 && updates.newPassword.length < 4) {
+        return { error: 'New password must be at least 4 characters.' };
+      }
+
+      const now = new Date().toISOString();
+      const nextName = updates.name !== undefined ? updates.name.trim() : existing.name || '';
+      const nextAddress =
+        updates.address !== undefined ? updates.address.trim() || 'Others / Custom Area' : existing.address || 'Others / Custom Area';
+
+      if (updates.newPassword && updates.newPassword.length >= 4) {
+        const nextHash = hashPassword(updates.newPassword);
+        await d1
+          .prepare(`UPDATE users SET name = ?, address = ?, password_hash = ?, updated_at = ? WHERE id = ?`)
+          .bind(nextName, nextAddress, nextHash, now, existing.id)
+          .run();
+      } else {
+        await d1
+          .prepare(`UPDATE users SET name = ?, address = ?, updated_at = ? WHERE id = ?`)
+          .bind(nextName, nextAddress, now, existing.id)
+          .run();
+      }
+
+      return {
+        user: {
+          id: existing.id,
+          phone: existing.phone,
+          name: nextName,
+          address: nextAddress,
+          orderCount: Number(existing.orderCount) || 0,
+          createdAt: existing.createdAt,
+        },
+      };
+    } catch (err) {
+      console.error("[Userpage D1 Error] updateUserProfile:", err);
+      return { error: 'Failed to update profile.' };
+    }
+  }
+
   // DELIVERY AREAS & PRICING
   async getDeliveryZones(): Promise<{ areas: DeliveryArea[]; config: GlobalDeliveryPricingConfig }> {
     const d1 = getD1Binding();
@@ -513,6 +595,35 @@ export class D1DataService {
     } catch (err) {
       console.error("[Userpage D1 Error] getDeliveryZones:", err);
       return { areas: [], config: defaultConfig };
+    }
+  }
+
+  async getStoreSettings(): Promise<{ instagramUrl: string }> {
+    const defaultUrl = 'https://www.instagram.com/bellaciaoseafoods/';
+    const d1 = getD1Binding();
+    if (!d1) return { instagramUrl: defaultUrl };
+    try {
+      await d1.prepare(
+        `CREATE TABLE IF NOT EXISTS store_settings (
+           key TEXT PRIMARY KEY,
+           value TEXT NOT NULL,
+           updated_at TEXT NOT NULL
+         )`
+      ).run();
+      await d1
+        .prepare(
+          `INSERT OR IGNORE INTO store_settings (key, value, updated_at)
+           VALUES ('instagram_url', ?, ?)`
+        )
+        .bind(defaultUrl, new Date().toISOString())
+        .run();
+      const row = await d1
+        .prepare(`SELECT value FROM store_settings WHERE key = 'instagram_url'`)
+        .first<{ value: string }>();
+      return { instagramUrl: row?.value || defaultUrl };
+    } catch (err) {
+      console.error("[Userpage D1 Error] getStoreSettings:", err);
+      return { instagramUrl: defaultUrl };
     }
   }
 }

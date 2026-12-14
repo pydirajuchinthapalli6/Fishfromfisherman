@@ -81,6 +81,43 @@ export async function POST(req: Request) {
   }
 }
 
+export async function PUT(req: Request) {
+  try {
+    const authHeader = req.headers.get('authorization');
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const cookieStore = await cookies();
+    const cookieToken = cookieStore.get(USER_COOKIE)?.value;
+    const verified = verifyUserSessionToken(bearerToken || cookieToken);
+
+    const body = await req.json();
+    const { userId, phone, name, address, newPassword } = body;
+
+    const targetUserId = verified?.userId || (typeof userId === 'string' ? userId : undefined);
+    const targetPhone = verified?.phone || (typeof phone === 'string' ? phone : undefined);
+
+    if (!targetUserId && !targetPhone) {
+      return NextResponse.json({ error: 'Please sign in to update your profile.' }, { status: 401 });
+    }
+
+    const result = await d1DbService.updateUserProfile(targetUserId, targetPhone, {
+      ...(typeof name === 'string' ? { name } : {}),
+      ...(typeof address === 'string' ? { address } : {}),
+      ...(typeof newPassword === 'string' && newPassword.length > 0 ? { newPassword } : {}),
+    });
+
+    if (result.error || !result.user) {
+      return NextResponse.json({ error: result.error || 'Failed to update profile.' }, { status: 400 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      user: result.user,
+    });
+  } catch (error) {
+    return NextResponse.json({ error: 'Failed to update profile', details: String(error) }, { status: 500 });
+  }
+}
+
 export async function DELETE() {
   try {
     const cookieStore = await cookies();

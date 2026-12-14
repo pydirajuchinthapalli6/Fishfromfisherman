@@ -68,6 +68,10 @@ function productMatchesCategory(product: Product, categoryId: string): boolean {
   return normalizeAdminCategory(product.category) === categoryId;
 }
 
+function isInstagramUrl(url?: string): boolean {
+  return Boolean(url && /instagram\.com/i.test(url));
+}
+
 function getYouTubeEmbedUrl(url?: string): string | null {
   if (!url) return null;
   const trimmed = url.trim();
@@ -399,9 +403,42 @@ interface PlacedOrderRecord {
   packagingFee: number;
   deliveryFee: number;
   grandTotal: number;
-  status: "Pending Verification" | "Confirmed" | "Cancelled";
+  status:
+    | "Pending Verification"
+    | "Accepted"
+    | "Out for Delivery"
+    | "Delivered"
+    | "Confirmed"
+    | "Cancelled";
   createdAt: string;
   whatsappUrl: string;
+}
+
+function mapBackendOrderStatus(rawStatus?: string): PlacedOrderRecord["status"] {
+  const normalized = (rawStatus || "").trim().toLowerCase();
+  switch (normalized) {
+    case "accepted":
+    case "prep":
+      return "Accepted";
+    case "out_for_delivery":
+      return "Out for Delivery";
+    case "delivered":
+    case "completed":
+      return "Delivered";
+    case "confirmed":
+      return "Confirmed";
+    case "cancelled":
+      return "Cancelled";
+    case "pending_verification":
+    case "pending verification":
+    default:
+      return "Pending Verification";
+  }
+}
+
+function isOrderCancellableByUser(status?: string): boolean {
+  const normalized = (status || "").trim().toLowerCase();
+  return normalized === "pending_verification" || normalized === "pending verification";
 }
 
 function resolveUserDeliveryArea(
@@ -486,6 +523,9 @@ export default function HomePage() {
   const [modalPackaging, setModalPackaging] = useState<PackagingType>("ice");
   const [recipeVideoPlaying, setRecipeVideoPlaying] = useState<boolean>(false);
   const [recipeVideoTime, setRecipeVideoTime] = useState<number>(0);
+  const [videoLargeScreen, setVideoLargeScreen] = useState<boolean>(false);
+  const [storeInstagramUrl, setStoreInstagramUrl] = useState<string>("https://www.instagram.com/bellaciaoseafoods/");
+  const modalVideoRef = useRef<HTMLVideoElement | null>(null);
   const navContainerRef = useRef<HTMLDivElement>(null);
   const navSearchInputRef = useRef<HTMLInputElement>(null);
   const categoryRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -513,8 +553,14 @@ export default function HomePage() {
         setNavLocationOpen(false);
         setNavSearchFocused(false);
         setMobileMenuOpen(false);
-        setSelectedItemModal(null);
-        setRecipeVideoPlaying(false);
+        setShowRewardModal(false);
+        setVideoLargeScreen((wasLarge) => {
+          if (!wasLarge) {
+            setSelectedItemModal(null);
+            setRecipeVideoPlaying(false);
+          }
+          return false;
+        });
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -579,7 +625,16 @@ export default function HomePage() {
   const [authCustomArea, setAuthCustomArea] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authInputsReady, setAuthInputsReady] = useState(false);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [editProfileName, setEditProfileName] = useState("");
+  const [editProfilePassword, setEditProfilePassword] = useState("");
+  const [editProfileArea, setEditProfileArea] = useState("");
+  const [editProfileCustomArea, setEditProfileCustomArea] = useState("");
+  const [editProfileError, setEditProfileError] = useState<string | null>(null);
+  const [editProfileSaving, setEditProfileSaving] = useState(false);
   const [pendingCheckoutAfterAuth, setPendingCheckoutAfterAuth] = useState(false);
+  const [showRewardModal, setShowRewardModal] = useState(false);
   const [rewardConfig, setRewardConfig] = useState<RewardConfig>({
     enabled: true,
     orderInterval: 5,
@@ -687,6 +742,50 @@ export default function HomePage() {
       localStorage.setItem("bella_ciao_orders", JSON.stringify(nextOrders));
     } catch {
       // Ignore storage write errors
+    }
+  }, []);
+
+  const syncOrderHistoryStatuses = useCallback(async (): Promise<Array<{ id: string; status?: string }> | null> => {
+    try {
+      let res = await fetch(`${API_BASE}/api/orders?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+      if (!res || !res.ok) {
+        res = await fetch(`/api/orders?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+      }
+      if (!res || !res.ok) return null;
+      const remoteOrders: Array<{ id: string; status?: string }> = await res.json();
+      if (!Array.isArray(remoteOrders)) return null;
+
+      const remoteById = new Map<string, string>();
+      remoteOrders.forEach((ro) => {
+        if (ro && ro.id) remoteById.set(ro.id, ro.status || "");
+      });
+
+      setOrderHistory((prev) => {
+        let changed = false;
+        const next = prev.map((localOrd) => {
+          const remoteStatus = remoteById.get(localOrd.id);
+          if (remoteStatus === undefined) return localOrd;
+          const mappedStatus = mapBackendOrderStatus(remoteStatus);
+          if (mappedStatus !== localOrd.status) {
+            changed = true;
+            return { ...localOrd, status: mappedStatus };
+          }
+          return localOrd;
+        });
+        if (changed) {
+          try {
+            localStorage.setItem("bella_ciao_orders", JSON.stringify(next));
+          } catch {
+            // Ignore storage write errors
+          }
+          return next;
+        }
+        return prev;
+      });
+
+      return remoteOrders;
+    } catch {
+      return null;
     }
   }, []);
 
@@ -866,7 +965,39 @@ export default function HomePage() {
     } catch {
       // Use default rewardConfig
     }
-  }, []);
+
+    try {
+      let resStore = await fetch(`${API_BASE}/api/store-settings?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+      if (!resStore || !resStore.ok) {
+        resStore = await fetch(`/api/store-settings?_t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+      }
+      if (resStore && resStore.ok) {
+        const storeData: { instagramUrl?: string } = await resStore.json();
+        if (typeof storeData?.instagramUrl === "string") {
+          setStoreInstagramUrl(storeData.instagramUrl);
+        }
+      }
+    } catch {
+      // Ignore store settings fetch errors
+    }
+
+    await syncOrderHistoryStatuses();
+  }, [syncOrderHistoryStatuses]);
+
+  useEffect(() => {
+    if (cartOpen && cartTab === "orders") {
+      syncOrderHistoryStatuses();
+    }
+  }, [cartOpen, cartTab, syncOrderHistoryStatuses]);
+
+  useEffect(() => {
+    if (!editingOrderId) return;
+    const currentOrd = orderHistory.find((o) => o.id === editingOrderId);
+    if (currentOrd && !isOrderCancellableByUser(currentOrd.status)) {
+      setEditingOrderId(null);
+      setEditingOrderDraft(null);
+    }
+  }, [editingOrderId, orderHistory]);
 
   useEffect(() => {
     fetchProductsAndZones();
@@ -989,6 +1120,7 @@ export default function HomePage() {
       setModalPackaging("ice");
       setRecipeVideoTime(0);
       setRecipeVideoPlaying(true);
+      setVideoLargeScreen(false);
     },
     [quantities]
   );
@@ -996,6 +1128,7 @@ export default function HomePage() {
   const closeItemDetailsModal = useCallback(() => {
     setSelectedItemModal(null);
     setRecipeVideoPlaying(false);
+    setVideoLargeScreen(false);
   }, []);
 
   const removeFromCart = useCallback((productId: string) => {
@@ -1039,13 +1172,20 @@ export default function HomePage() {
     [pricingConfig]
   );
 
-  const startEditingOrder = useCallback((order: PlacedOrderRecord) => {
-    setEditingOrderId(order.id);
-    setEditingOrderDraft({
-      ...order,
-      items: order.items.map((it) => ({ ...it })),
-    });
-  }, []);
+  const startEditingOrder = useCallback(
+    (order: PlacedOrderRecord) => {
+      if (!isOrderCancellableByUser(order.status)) {
+        showToast(`Order #${order.id} is already ${order.status.toLowerCase()} and cannot be modified or cancelled.`);
+        return;
+      }
+      setEditingOrderId(order.id);
+      setEditingOrderDraft({
+        ...order,
+        items: order.items.map((it) => ({ ...it })),
+      });
+    },
+    [showToast]
+  );
 
   const updateDraftItemQuantity = useCallback(
     (productId: string, delta: number) => {
@@ -1093,6 +1233,12 @@ export default function HomePage() {
 
   const saveEditedOrder = useCallback(() => {
     if (!editingOrderDraft) return;
+    if (!isOrderCancellableByUser(editingOrderDraft.status)) {
+      setEditingOrderId(null);
+      setEditingOrderDraft(null);
+      showToast(`Order #${editingOrderDraft.id} has already been accepted and cannot be modified.`);
+      return;
+    }
     if (editingOrderDraft.items.length === 0) {
       const remaining = orderHistory.filter((o) => o.id !== editingOrderDraft.id);
       persistOrderHistory(remaining);
@@ -1145,11 +1291,78 @@ export default function HomePage() {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(syncPayload),
-    }).catch(() => null);
+    })
+      .catch(() => null)
+      .then((res) => {
+        if (!res || res.status >= 500) {
+          return fetch(`/api/orders`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(syncPayload),
+          }).catch(() => null);
+        }
+        return res;
+      });
   }, [editingOrderDraft, orderHistory, persistOrderHistory, showToast]);
 
   const cancelOrderFromHistory = useCallback(
-    (orderId: string) => {
+    async (orderId: string) => {
+      const targetOrder = orderHistory.find((o) => o.id === orderId);
+      if (targetOrder && !isOrderCancellableByUser(targetOrder.status)) {
+        if (editingOrderId === orderId) {
+          setEditingOrderId(null);
+          setEditingOrderDraft(null);
+        }
+        showToast(`Order #${orderId} has already been accepted and cannot be cancelled.`);
+        return;
+      }
+
+      // Live-check backend status before cancelling so an order accepted seconds ago cannot be cancelled
+      const remoteOrders = await syncOrderHistoryStatuses();
+      const remoteMatch = remoteOrders?.find((o) => o.id === orderId);
+      if (remoteMatch && !isOrderCancellableByUser(remoteMatch.status)) {
+        const mappedStatus = mapBackendOrderStatus(remoteMatch.status);
+        if (editingOrderId === orderId) {
+          setEditingOrderId(null);
+          setEditingOrderDraft(null);
+        }
+        showToast(`Order #${orderId} is already ${mappedStatus.toLowerCase()} and cannot be cancelled.`);
+        return;
+      }
+
+      try {
+        let res = await fetch(`${API_BASE}/api/orders`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId, status: "cancelled" }),
+        }).catch(() => null);
+
+        if (!res || res.status >= 500) {
+          res = await fetch(`/api/orders`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderId, status: "cancelled" }),
+          }).catch(() => null);
+        }
+
+        if (res && res.status === 409) {
+          const errPayload = await res.json().catch(() => null);
+          const mappedStatus = mapBackendOrderStatus(errPayload?.currentStatus);
+          const syncedOrders: PlacedOrderRecord[] = orderHistory.map((o) =>
+            o.id === orderId ? { ...o, status: mappedStatus } : o
+          );
+          persistOrderHistory(syncedOrders);
+          if (editingOrderId === orderId) {
+            setEditingOrderId(null);
+            setEditingOrderDraft(null);
+          }
+          showToast(`Order #${orderId} is already ${mappedStatus.toLowerCase()} and cannot be cancelled.`);
+          return;
+        }
+      } catch {
+        // Ignore network errors and proceed only if not locked
+      }
+
       const nextOrders: PlacedOrderRecord[] = orderHistory.map((o) =>
         o.id === orderId ? { ...o, status: "Cancelled" as const } : o
       );
@@ -1159,15 +1372,8 @@ export default function HomePage() {
         setEditingOrderDraft(null);
       }
       showToast(`Order #${orderId} cancelled`);
-
-      // Sync cancellation back to Admin backend
-      fetch(`${API_BASE}/api/orders`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, status: "cancelled" }),
-      }).catch(() => null);
     },
-    [editingOrderId, orderHistory, persistOrderHistory, showToast]
+    [editingOrderId, orderHistory, persistOrderHistory, showToast, syncOrderHistoryStatuses]
   );
 
   const reorderFromHistory = useCallback(
@@ -1545,6 +1751,7 @@ export default function HomePage() {
         // Ignore storage write error
       }
       setAuthPassword("");
+      setIsEditingProfile(false);
       setShowAuthModal(false);
       if (pendingCheckoutAfterAuth) {
         setPendingCheckoutAfterAuth(false);
@@ -1559,6 +1766,126 @@ export default function HomePage() {
       );
     } finally {
       setAuthSubmitting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!showAuthModal) {
+      setAuthInputsReady(false);
+      setIsEditingProfile(false);
+      setEditProfileError(null);
+      return;
+    }
+    if (!currentUser) {
+      setAuthInputsReady(false);
+      setAuthPhone((prev) => (/[a-zA-Z]/.test(prev) ? "" : prev));
+    }
+  }, [showAuthModal, currentUser]);
+
+  const openEditProfile = () => {
+    if (!currentUser) return;
+    setEditProfileName(currentUser.name || "");
+    setEditProfilePassword("");
+    setEditProfileError(null);
+    const resolved = resolveUserDeliveryArea(currentUser.address, deliveryAreas);
+    if (resolved.customLocality) {
+      setEditProfileArea("__custom__");
+      setEditProfileCustomArea(resolved.customLocality);
+    } else if (resolved.area.name.toLowerCase().includes("others")) {
+      setEditProfileArea("");
+      setEditProfileCustomArea("");
+    } else {
+      setEditProfileArea(resolved.area.name);
+      setEditProfileCustomArea("");
+    }
+    setIsEditingProfile(true);
+  };
+
+  const handleSaveProfileEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    setEditProfileError(null);
+    if (editProfilePassword && editProfilePassword.length < 4) {
+      setEditProfileError("New password must be at least 4 characters.");
+      return;
+    }
+
+    setEditProfileSaving(true);
+    try {
+      const chosenAreaText =
+        editProfileArea === "__custom__"
+          ? editProfileCustomArea.trim()
+            ? `Others (${editProfileCustomArea.trim()})`
+            : "Others / Custom Area"
+          : editProfileArea.trim() || "Others / Custom Area";
+
+      const payload: Record<string, string> = {
+        userId: currentUser.id,
+        phone: currentUser.phone,
+        name: editProfileName.trim(),
+        address: chosenAreaText,
+      };
+      if (editProfilePassword) {
+        payload.newPassword = editProfilePassword;
+      }
+
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (userAuthToken) {
+        headers.Authorization = `Bearer ${userAuthToken}`;
+      }
+
+      let res = await fetch(`${API_BASE}/api/user-auth`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(payload),
+      }).catch(() => null);
+
+      if (!res || res.status === 405 || res.status >= 500) {
+        res = await fetch(`/api/user-auth`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify(payload),
+        }).catch(() => null);
+      }
+
+      if (!res) {
+        setEditProfileError("Unable to reach server. Please try again.");
+        return;
+      }
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.user) {
+        setEditProfileError(data?.error || "Failed to update profile.");
+        return;
+      }
+
+      const updatedUser: UserAccount = {
+        ...currentUser,
+        ...data.user,
+        name: data.user.name ?? editProfileName.trim(),
+        address: data.user.address || chosenAreaText,
+      };
+      setCurrentUser(updatedUser);
+      setCustomerName(updatedUser.name || "");
+
+      const resolvedArea = resolveUserDeliveryArea(updatedUser.address, deliveryAreas);
+      setSelectedArea(resolvedArea.area);
+      setCustomAreaName(resolvedArea.customLocality);
+      if (updatedUser.address && !updatedUser.address.toLowerCase().includes("others")) {
+        setDeliveryAddress(updatedUser.address);
+      }
+
+      try {
+        localStorage.setItem("bella_ciao_user", JSON.stringify({ user: updatedUser, token: userAuthToken }));
+      } catch {
+        // Ignore storage errors
+      }
+
+      setEditProfilePassword("");
+      setIsEditingProfile(false);
+      showToast("Profile updated successfully!");
+    } finally {
+      setEditProfileSaving(false);
     }
   };
 
@@ -2252,18 +2579,36 @@ export default function HomePage() {
           </p>
           <div className="hero-cta-group">
             <a href="#todays-special" onClick={(e) => scrollToSection(e, "todays-special")} className="btn-primary">
-              <Image
-                src="/images/bella_ciao_round.png"
-                alt="Bella Ciao SeaFooods"
-                width={24}
-                height={24}
-                className="btn-marlin-icon"
-              />
-              Explore Fresh Catch
+              <span>Explore Fresh Catch</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
             </a>
             <a href="#delivery" onClick={(e) => scrollToSection(e, "delivery")} className="btn-secondary">
-              🕐 How Delivery Works
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+              <span>How Delivery Works</span>
             </a>
+            <button
+              type="button"
+              onClick={() => setShowRewardModal(true)}
+              className="btn-secondary hero-reward-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="6" />
+                <path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11" />
+              </svg>
+              <span>
+                {currentUser
+                  ? isQualifyingRewardOrder
+                    ? "Reward Ready Next Order"
+                    : `${ordersUntilNextReward} Orders to Reward`
+                  : "Order Rewards"}
+              </span>
+            </button>
           </div>
         </div>
         <div className="wave-divider">
@@ -2791,7 +3136,7 @@ export default function HomePage() {
                 </svg>
               </span>
               <p>No orders placed yet</p>
-              <span>Your placed orders will appear here so you can view, edit, cancel, or reorder anytime.</span>
+              <span>Your placed orders will appear here so you can view, edit or cancel before acceptance, and reorder anytime.</span>
               <button
                 type="button"
                 className="cart-empty-cta"
@@ -2803,7 +3148,18 @@ export default function HomePage() {
           ) : (
             <div className="orders-history-list">
               {orderHistory.map((ord) => {
-                const isEditing = editingOrderId === ord.id && editingOrderDraft;
+                const canCancelOrEdit = isOrderCancellableByUser(ord.status);
+                const statusClass =
+                  ord.status === "Cancelled"
+                    ? "cancelled"
+                    : ord.status === "Accepted" || ord.status === "Confirmed"
+                    ? "accepted"
+                    : ord.status === "Out for Delivery"
+                    ? "out-for-delivery"
+                    : ord.status === "Delivered"
+                    ? "delivered"
+                    : "";
+                const isEditing = canCancelOrEdit && editingOrderId === ord.id && editingOrderDraft;
                 const displayOrder = isEditing ? editingOrderDraft : ord;
                 const formattedDate = new Date(ord.createdAt).toLocaleString("en-IN", {
                   day: "2-digit",
@@ -2819,7 +3175,7 @@ export default function HomePage() {
                         <span className="order-history-id">Order #{ord.id}</span>
                         <span className="order-history-date">{formattedDate}</span>
                       </div>
-                      <span className={`order-history-status ${ord.status === "Cancelled" ? "cancelled" : ""}`}>
+                      <span className={`order-history-status ${statusClass}`}>
                         {ord.status}
                       </span>
                     </div>
@@ -2993,8 +3349,24 @@ export default function HomePage() {
                           <strong>{formatINR(ord.grandTotal)}</strong>
                         </div>
 
+                        {!canCancelOrEdit && ord.status !== "Cancelled" && (
+                          <div className="order-locked-notice">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                            </svg>
+                            <span>
+                              {ord.status === "Delivered"
+                                ? "Order delivered."
+                                : ord.status === "Out for Delivery"
+                                ? "Order is out for delivery — cancellation is closed."
+                                : "Accepted by store — cancellation is unavailable."}
+                            </span>
+                          </div>
+                        )}
+
                         <div className="order-history-actions">
-                          {ord.status !== "Cancelled" && (
+                          {canCancelOrEdit && (
                             <button
                               type="button"
                               className="order-action-btn primary"
@@ -3018,7 +3390,7 @@ export default function HomePage() {
                             </svg>
                             Reorder
                           </button>
-                          {ord.status !== "Cancelled" && (
+                          {canCancelOrEdit && (
                             <button
                               type="button"
                               className="order-action-btn danger"
@@ -3251,11 +3623,11 @@ export default function HomePage() {
               </div>
               {isQualifyingRewardOrder && (
                 <div className="cart-summary-row cart-reward-row">
-                  <span>{rewardConfig.title} (Order #{nextUserOrderNumber})</span>
+                  <span>Surprise Order Reward (Order #{nextUserOrderNumber})</span>
                   <span>
                     {rewardDiscountInr > 0
                       ? `-${formatINR(rewardDiscountInr)}`
-                      : rewardConfig.offerBadge || "Applied"}
+                      : "Unlocked on Order"}
                   </span>
                 </div>
               )}
@@ -3265,7 +3637,7 @@ export default function HomePage() {
               </div>
               {currentUser && rewardConfig.enabled && !isQualifyingRewardOrder && (
                 <p className="cart-loyalty-hint">
-                  Order #{nextUserOrderNumber} of {rewardInterval} — {ordersUntilNextReward - 1 === 0 ? "next order after this" : `${ordersUntilNextReward - 1} more order(s) after this`} unlocks {rewardConfig.title}.
+                  Order #{nextUserOrderNumber} of {rewardInterval} — {ordersUntilNextReward - 1 === 0 ? "next order after this" : `${ordersUntilNextReward - 1} more order(s) after this`} unlocks your surprise reward.
                 </p>
               )}
             </div>
@@ -3465,7 +3837,7 @@ export default function HomePage() {
                         ? 0
                         : rewardInterval - (orderSuccess.userOrderNumber % rewardInterval)}
                     </strong>{" "}
-                    more order(s) until your next {rewardConfig.title}.
+                    more order(s) until your next surprise reward.
                   </div>
                 ) : null}
 
@@ -3577,7 +3949,15 @@ export default function HomePage() {
         >
           <div className="user-auth-modal" onClick={(e) => e.stopPropagation()}>
             <div className="user-auth-header">
-              <h3>{currentUser ? "Your Account" : authMode === "login" ? "Sign In" : "Create Account"}</h3>
+              <h3>
+                {currentUser
+                  ? isEditingProfile
+                    ? "Edit Profile"
+                    : "Your Account"
+                  : authMode === "login"
+                  ? "Sign In"
+                  : "Create Account"}
+              </h3>
               <button
                 type="button"
                 className="user-auth-close"
@@ -3589,41 +3969,133 @@ export default function HomePage() {
             </div>
 
             {currentUser ? (
-              <div className="user-auth-profile">
-                <div className="user-auth-profile-row">
-                  <span>Phone Number</span>
-                  <strong>{currentUser.phone}</strong>
-                </div>
-                {currentUser.name ? (
+              isEditingProfile ? (
+                <form className="user-auth-form" onSubmit={handleSaveProfileEdit} autoComplete="off">
+                  <div className="user-auth-profile-row">
+                    <span>Phone Number</span>
+                    <strong>{currentUser.phone}</strong>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="edit-profile-name">Full Name</label>
+                    <input
+                      id="edit-profile-name"
+                      type="text"
+                      placeholder="Enter your name"
+                      value={editProfileName}
+                      onChange={(e) => setEditProfileName(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="edit-profile-area">Delivery Area</label>
+                    <select
+                      id="edit-profile-area"
+                      value={editProfileArea}
+                      onChange={(e) => {
+                        setEditProfileArea(e.target.value);
+                        if (e.target.value !== "__custom__") {
+                          setEditProfileCustomArea("");
+                        }
+                      }}
+                    >
+                      <option value="">Not specified — use Others</option>
+                      {deliveryAreas
+                        .filter((a) => !a.name.toLowerCase().includes("others"))
+                        .map((area) => (
+                          <option key={area.name} value={area.name}>
+                            {area.name}
+                            {area.fee > 0 ? ` (${formatINR(area.fee)})` : ""}
+                          </option>
+                        ))}
+                      <option value="__custom__">Others / Enter Custom Area</option>
+                    </select>
+                  </div>
+
+                  {editProfileArea === "__custom__" && (
+                    <div className="form-group">
+                      <label htmlFor="edit-profile-custom-area">Custom Area Name</label>
+                      <input
+                        id="edit-profile-custom-area"
+                        type="text"
+                        placeholder="Enter area / locality (leave blank for Others)"
+                        value={editProfileCustomArea}
+                        onChange={(e) => setEditProfileCustomArea(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  <div className="form-group">
+                    <label htmlFor="edit-profile-password">New Password (Optional)</label>
+                    <input
+                      id="edit-profile-password"
+                      type="password"
+                      minLength={4}
+                      autoComplete="new-password"
+                      placeholder="Leave blank to keep current password"
+                      value={editProfilePassword}
+                      onChange={(e) => setEditProfilePassword(e.target.value)}
+                    />
+                  </div>
+
+                  {editProfileError && <p className="user-auth-error">{editProfileError}</p>}
+
+                  <div className="user-auth-edit-actions">
+                    <button type="submit" className="user-auth-submit-btn" disabled={editProfileSaving}>
+                      {editProfileSaving ? "Saving..." : "Save Changes"}
+                    </button>
+                    <button
+                      type="button"
+                      className="user-auth-cancel-btn"
+                      onClick={() => {
+                        setIsEditingProfile(false);
+                        setEditProfileError(null);
+                        setEditProfilePassword("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="user-auth-profile">
+                  <div className="user-auth-profile-row">
+                    <span>Phone Number</span>
+                    <strong>{currentUser.phone}</strong>
+                  </div>
                   <div className="user-auth-profile-row">
                     <span>Name</span>
-                    <strong>{currentUser.name}</strong>
+                    <strong>{currentUser.name || "Not provided"}</strong>
                   </div>
-                ) : null}
-                <div className="user-auth-profile-row">
-                  <span>Delivery Area</span>
-                  <strong>{currentUser.address || "Others / Custom Area"}</strong>
-                </div>
-                <div className="user-auth-profile-row">
-                  <span>Placed Orders</span>
-                  <strong>{currentUser.orderCount}</strong>
-                </div>
-
-                {rewardConfig.enabled && (
-                  <div className="user-auth-reward-box">
-                    <span className="user-auth-reward-kicker">{rewardConfig.title}</span>
-                    <p>
-                      {currentUser.orderCount > 0 && (currentUser.orderCount + 1) % rewardInterval === 0
-                        ? `Your next order (#${currentUser.orderCount + 1}) qualifies for ${rewardConfig.offerBadge || rewardConfig.title}!`
-                        : `${ordersUntilNextReward} more order(s) to unlock ${rewardConfig.offerBadge || rewardConfig.title}.`}
-                    </p>
+                  <div className="user-auth-profile-row">
+                    <span>Delivery Area</span>
+                    <strong>{currentUser.address || "Others / Custom Area"}</strong>
                   </div>
-                )}
+                  <div className="user-auth-profile-row">
+                    <span>Placed Orders</span>
+                    <strong>{currentUser.orderCount}</strong>
+                  </div>
 
-                <button type="button" className="user-auth-logout-btn" onClick={handleUserLogout}>
-                  Sign Out
-                </button>
-              </div>
+                  {rewardConfig.enabled && (
+                    <div className="user-auth-reward-box">
+                      <span className="user-auth-reward-kicker">Surprise Order Reward</span>
+                      <p>
+                        {currentUser.orderCount > 0 && (currentUser.orderCount + 1) % rewardInterval === 0
+                          ? `Your next order (#${currentUser.orderCount + 1}) unlocks a surprise reward!`
+                          : `${ordersUntilNextReward} more order(s) to unlock a surprise reward.`}
+                      </p>
+                    </div>
+                  )}
+
+                  <button type="button" className="user-auth-submit-btn" onClick={openEditProfile}>
+                    Edit
+                  </button>
+
+                  <button type="button" className="user-auth-logout-btn" onClick={handleUserLogout}>
+                    Sign Out
+                  </button>
+                </div>
+              )
             ) : (
               <>
                 <div className="user-auth-tabs" role="tablist">
@@ -3635,6 +4107,7 @@ export default function HomePage() {
                     onClick={() => {
                       setAuthMode("login");
                       setAuthError(null);
+                      setAuthInputsReady(false);
                     }}
                   >
                     Login
@@ -3647,19 +4120,22 @@ export default function HomePage() {
                     onClick={() => {
                       setAuthMode("signup");
                       setAuthError(null);
+                      setAuthInputsReady(false);
                     }}
                   >
                     Sign Up
                   </button>
                 </div>
 
-                <form className="user-auth-form" onSubmit={handleUserAuthSubmit}>
+                <form className="user-auth-form" onSubmit={handleUserAuthSubmit} autoComplete="off">
                   {authMode === "signup" && (
                     <div className="form-group">
                       <label htmlFor="auth-name">Full Name (Optional)</label>
                       <input
                         id="auth-name"
+                        name="full_name"
                         type="text"
+                        autoComplete="off"
                         placeholder="Enter your name"
                         value={authName}
                         onChange={(e) => setAuthName(e.target.value)}
@@ -3673,11 +4149,18 @@ export default function HomePage() {
                     </label>
                     <input
                       id="auth-phone"
+                      name="user_mobile_number"
                       type="tel"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      readOnly={!authInputsReady}
+                      onFocus={() => setAuthInputsReady(true)}
+                      onMouseDown={() => setAuthInputsReady(true)}
+                      onTouchStart={() => setAuthInputsReady(true)}
                       required
                       placeholder="10-digit mobile number"
                       value={authPhone}
-                      onChange={(e) => setAuthPhone(e.target.value)}
+                      onChange={(e) => setAuthPhone(e.target.value.replace(/[^\d+\s()-]/g, ""))}
                     />
                   </div>
 
@@ -3687,7 +4170,13 @@ export default function HomePage() {
                     </label>
                     <input
                       id="auth-password"
+                      name="user_account_pass"
                       type="password"
+                      autoComplete="new-password"
+                      readOnly={!authInputsReady}
+                      onFocus={() => setAuthInputsReady(true)}
+                      onMouseDown={() => setAuthInputsReady(true)}
+                      onTouchStart={() => setAuthInputsReady(true)}
                       required
                       minLength={4}
                       placeholder="Minimum 4 characters"
@@ -3769,7 +4258,17 @@ export default function HomePage() {
         const unitPriceInr = toINR(modalProduct.pricePerKg);
         const estimatedSubtotal = unitPriceInr * modalQty;
         const ytEmbedUrl = getYouTubeEmbedUrl(modalProduct.videoUrl);
-        const hasDirectVideo = Boolean(modalProduct.videoUrl && !ytEmbedUrl);
+        const isProductInstagram = isInstagramUrl(modalProduct.videoUrl);
+        const hasDirectVideo = Boolean(modalProduct.videoUrl && !ytEmbedUrl && !isProductInstagram);
+        const instagramHref = isProductInstagram
+          ? modalProduct.videoUrl!
+          : storeInstagramUrl.trim();
+        const openLargeVideoScreen = () => {
+          if (modalVideoRef.current && !modalVideoRef.current.paused) {
+            modalVideoRef.current.pause();
+          }
+          setVideoLargeScreen(true);
+        };
 
         return (
           <div
@@ -3830,18 +4329,37 @@ export default function HomePage() {
                     <span className="recipe-video-kicker">▶ Recipe Video Guide</span>
                     <h3 className="recipe-video-title">{recipe.dishTitle}</h3>
                   </div>
-                  <a
-                    href={
-                      modalProduct.videoUrl && !modalProduct.videoUrl.startsWith("data:")
-                        ? modalProduct.videoUrl
-                        : `https://www.youtube.com/results?search_query=${encodeURIComponent(recipe.dishTitle + " recipe")}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="recipe-yt-link"
-                  >
-                    Watch Full Videos on YouTube ↗
-                  </a>
+                  <div className="recipe-header-actions">
+                    <button
+                      type="button"
+                      className="recipe-expand-btn"
+                      onClick={openLargeVideoScreen}
+                      aria-label="Open video in large screen"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                      Large Screen
+                    </button>
+                    {instagramHref ? (
+                      <a
+                        href={instagramHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="recipe-ig-link"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                        </svg>
+                        Instagram ↗
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
 
                 {ytEmbedUrl ? (
@@ -3850,18 +4368,45 @@ export default function HomePage() {
                       src={ytEmbedUrl}
                       title={recipe.dishTitle}
                       className="recipe-native-video"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                       allowFullScreen
                     />
+                    <button
+                      type="button"
+                      className="recipe-stage-expand-btn"
+                      onClick={openLargeVideoScreen}
+                      aria-label="Expand video to large screen"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                    </button>
                   </div>
                 ) : hasDirectVideo ? (
                   <div className="recipe-video-stage">
                     <video
+                      ref={modalVideoRef}
                       src={modalProduct.videoUrl}
                       controls
                       playsInline
                       className="recipe-native-video"
                     />
+                    <button
+                      type="button"
+                      className="recipe-stage-expand-btn"
+                      onClick={openLargeVideoScreen}
+                      aria-label="Expand video to large screen"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                    </button>
                   </div>
                 ) : (
                   <>
@@ -3876,6 +4421,20 @@ export default function HomePage() {
                         unoptimized
                       />
                       <div className="recipe-video-scrim" />
+
+                      <button
+                        type="button"
+                        className="recipe-stage-expand-btn"
+                        onClick={openLargeVideoScreen}
+                        aria-label="Expand guide to large screen"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <polyline points="15 3 21 3 21 9" />
+                          <polyline points="9 21 3 21 3 15" />
+                          <line x1="21" y1="3" x2="14" y2="10" />
+                          <line x1="3" y1="21" x2="10" y2="14" />
+                        </svg>
+                      </button>
 
                       <div className="recipe-video-overlay-content">
                         <span className="recipe-step-pill">
@@ -4075,194 +4634,108 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
+
+            {videoLargeScreen && (
+              <div
+                className="video-lightbox-overlay"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setVideoLargeScreen(false);
+                }}
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${recipe.dishTitle} large screen view`}
+              >
+                <div className="video-lightbox-modal" onClick={(e) => e.stopPropagation()}>
+                  <div className="video-lightbox-topbar">
+                    <div className="video-lightbox-heading">
+                      <span className="video-lightbox-kicker">{modalProduct.name}</span>
+                      <h4>{recipe.dishTitle}</h4>
+                    </div>
+                    <div className="video-lightbox-actions">
+                      {instagramHref ? (
+                        <a
+                          href={instagramHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="recipe-ig-link"
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                          </svg>
+                          Instagram ↗
+                        </a>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="video-lightbox-close"
+                        onClick={() => setVideoLargeScreen(false)}
+                        aria-label="Exit large screen video"
+                      >
+                        ✕ Exit Large Screen
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="video-lightbox-stage">
+                    {ytEmbedUrl ? (
+                      <iframe
+                        src={ytEmbedUrl}
+                        title={recipe.dishTitle}
+                        className="recipe-native-video"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                        allowFullScreen
+                      />
+                    ) : hasDirectVideo ? (
+                      <video
+                        src={modalProduct.videoUrl}
+                        controls
+                        autoPlay
+                        playsInline
+                        className="recipe-native-video"
+                      />
+                    ) : (
+                      <div className={`recipe-video-stage video-lightbox-guide ${recipeVideoPlaying ? "playing" : ""}`}>
+                        <Image
+                          src={modalProduct.image || PRODUCT_IMAGES[modalProduct.id] || "/images/cod.png"}
+                          alt={recipe.dishTitle}
+                          fill
+                          style={{ objectFit: "cover", objectPosition: "center" }}
+                          sizes="1120px"
+                          className="recipe-video-bg-img"
+                          unoptimized
+                        />
+                        <div className="recipe-video-scrim" />
+
+                        <div className="recipe-video-overlay-content">
+                          <span className="recipe-step-pill">
+                            Step {activeStepIdx + 1} of {recipe.steps.length} • {activeStep.title}
+                          </span>
+                          <p className="recipe-step-caption">{activeStep.detail}</p>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="recipe-center-play-btn"
+                          onClick={() => {
+                            if (recipeVideoTime >= totalDuration) setRecipeVideoTime(0);
+                            setRecipeVideoPlaying((prev) => !prev);
+                          }}
+                          aria-label={recipeVideoPlaying ? "Pause recipe video" : "Play recipe video"}
+                        >
+                          {recipeVideoPlaying ? "⏸" : "▶"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         );
       })()}
-
-      {/* ===== USER AUTH (PHONE + PASSWORD SIGN IN / SIGN UP) MODAL ===== */}
-      {showAuthModal && (
-        <div
-          className="user-auth-overlay"
-          id="user-auth-modal"
-          onClick={() => setShowAuthModal(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="User account authentication"
-        >
-          <div className="user-auth-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="user-auth-header">
-              <h3>{currentUser ? "Your Account" : authMode === "login" ? "Sign In" : "Create Account"}</h3>
-              <button
-                type="button"
-                className="user-auth-close"
-                onClick={() => setShowAuthModal(false)}
-                aria-label="Close account modal"
-              >
-                ✕
-              </button>
-            </div>
-
-            {currentUser ? (
-              <div className="user-auth-profile">
-                <div className="user-auth-profile-row">
-                  <span>Phone Number</span>
-                  <strong>{currentUser.phone}</strong>
-                </div>
-                {currentUser.name ? (
-                  <div className="user-auth-profile-row">
-                    <span>Name</span>
-                    <strong>{currentUser.name}</strong>
-                  </div>
-                ) : null}
-                <div className="user-auth-profile-row">
-                  <span>Delivery Area</span>
-                  <strong>{currentUser.address || "Others / Custom Area"}</strong>
-                </div>
-                <div className="user-auth-profile-row">
-                  <span>Placed Orders</span>
-                  <strong>{currentUser.orderCount}</strong>
-                </div>
-
-                {rewardConfig.enabled && (
-                  <div className="user-auth-reward-box">
-                    <span className="user-auth-reward-kicker">{rewardConfig.title}</span>
-                    <p>
-                      {currentUser.orderCount > 0 && (currentUser.orderCount + 1) % rewardInterval === 0
-                        ? `Your next order (#${currentUser.orderCount + 1}) qualifies for ${rewardConfig.offerBadge || rewardConfig.title}!`
-                        : `${ordersUntilNextReward} more order(s) to unlock ${rewardConfig.offerBadge || rewardConfig.title}.`}
-                    </p>
-                  </div>
-                )}
-
-                <button type="button" className="user-auth-logout-btn" onClick={handleUserLogout}>
-                  Sign Out
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="user-auth-tabs" role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={authMode === "login"}
-                    className={`user-auth-tab ${authMode === "login" ? "active" : ""}`}
-                    onClick={() => {
-                      setAuthMode("login");
-                      setAuthError(null);
-                    }}
-                  >
-                    Login
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={authMode === "signup"}
-                    className={`user-auth-tab ${authMode === "signup" ? "active" : ""}`}
-                    onClick={() => {
-                      setAuthMode("signup");
-                      setAuthError(null);
-                    }}
-                  >
-                    Sign Up
-                  </button>
-                </div>
-
-                <form className="user-auth-form" onSubmit={handleUserAuthSubmit}>
-                  {authMode === "signup" && (
-                    <div className="form-group">
-                      <label htmlFor="auth-name">Full Name (Optional)</label>
-                      <input
-                        id="auth-name"
-                        type="text"
-                        placeholder="Enter your name"
-                        value={authName}
-                        onChange={(e) => setAuthName(e.target.value)}
-                      />
-                    </div>
-                  )}
-
-                  <div className="form-group">
-                    <label htmlFor="auth-phone">
-                      Phone Number <span style={{ color: "#ef4444" }}>*</span>
-                    </label>
-                    <input
-                      id="auth-phone"
-                      type="tel"
-                      required
-                      placeholder="10-digit mobile number"
-                      value={authPhone}
-                      onChange={(e) => setAuthPhone(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="auth-password">
-                      Password <span style={{ color: "#ef4444" }}>*</span>
-                    </label>
-                    <input
-                      id="auth-password"
-                      type="password"
-                      required
-                      minLength={4}
-                      placeholder="Minimum 4 characters"
-                      value={authPassword}
-                      onChange={(e) => setAuthPassword(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="auth-area">Delivery Area (Optional)</label>
-                    <select
-                      id="auth-area"
-                      value={authArea}
-                      onChange={(e) => {
-                        setAuthArea(e.target.value);
-                        if (e.target.value !== "__custom__") {
-                          setAuthCustomArea("");
-                        }
-                      }}
-                    >
-                      <option value="">Not specified — use Others</option>
-                      {deliveryAreas
-                        .filter((a) => !a.name.toLowerCase().includes("others"))
-                        .map((area) => (
-                          <option key={area.name} value={area.name}>
-                            {area.name}
-                            {area.fee > 0 ? ` (${formatINR(area.fee)})` : ""}
-                          </option>
-                        ))}
-                      <option value="__custom__">Others / Enter Custom Area</option>
-                    </select>
-                  </div>
-
-                  {authArea === "__custom__" && (
-                    <div className="form-group">
-                      <label htmlFor="auth-custom-area">Custom Area Name</label>
-                      <input
-                        id="auth-custom-area"
-                        type="text"
-                        placeholder="Enter area / locality (leave blank for Others)"
-                        value={authCustomArea}
-                        onChange={(e) => setAuthCustomArea(e.target.value)}
-                      />
-                    </div>
-                  )}
-
-                  {authError && <p className="user-auth-error">{authError}</p>}
-
-                  <button type="submit" className="user-auth-submit-btn" disabled={authSubmitting}>
-                    {authSubmitting
-                      ? "Please wait..."
-                      : authMode === "login"
-                      ? "Sign In"
-                      : "Create Account"}
-                  </button>
-                </form>
-              </>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* ===== FOOTER ===== */}
       <footer className="footer" id="footer">
@@ -4301,8 +4774,127 @@ export default function HomePage() {
         </div>
       </footer>
 
+      {/* ===== REWARD PROGRESS MODAL ===== */}
+      {showRewardModal && (
+        <div
+          className="user-auth-overlay"
+          id="reward-progress-modal"
+          onClick={() => setShowRewardModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order reward progress"
+        >
+          <div className="user-auth-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="user-auth-header">
+              <h3>Order Rewards</h3>
+              <button
+                type="button"
+                className="user-auth-close"
+                onClick={() => setShowRewardModal(false)}
+                aria-label="Close reward tracker"
+              >
+                ✕
+              </button>
+            </div>
+
+            {!rewardConfig.enabled ? (
+              <div className="user-auth-reward-box">
+                <span className="user-auth-reward-kicker">Reward Status</span>
+                <p>Loyalty rewards are currently paused. Check back soon for upcoming offers!</p>
+              </div>
+            ) : (
+              <div className="user-auth-profile">
+                <div className="user-auth-reward-box">
+                  <span className="user-auth-reward-kicker">
+                    Every {rewardInterval}th Order Surprise Reward
+                  </span>
+                  <p>
+                    Complete {rewardInterval} orders to unlock a special surprise reward from Bella Ciao SeaFooods — revealed on your {rewardInterval}th order.
+                  </p>
+                </div>
+
+                {currentUser ? (
+                  <>
+                    <div className="hero-reward-tracker">
+                      <div className="hero-reward-steps" aria-label="Reward cycle progress">
+                        {Array.from({ length: rewardInterval }, (_, idx) => {
+                          const stepNum = idx + 1;
+                          const completedInCycle = currentUserOrderCount % rewardInterval;
+                          const isMilestone = stepNum === rewardInterval;
+                          const isFilled =
+                            currentUserOrderCount > 0 && completedInCycle === 0
+                              ? false
+                              : stepNum <= completedInCycle;
+                          return (
+                            <span
+                              key={stepNum}
+                              className={`hero-reward-step ${isFilled ? "done" : ""} ${
+                                isMilestone ? "milestone" : ""
+                              }`}
+                            >
+                              {isFilled ? "✓" : stepNum}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <p className="hero-reward-status-text">
+                        {isQualifyingRewardOrder ? (
+                          <>
+                            Your next order (<strong>#{nextUserOrderNumber}</strong>) unlocks your surprise reward!
+                          </>
+                        ) : (
+                          <>
+                            <strong>{ordersUntilNextReward}</strong> more{" "}
+                            {ordersUntilNextReward === 1 ? "order" : "orders"} needed to unlock your surprise reward.
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="user-auth-profile-row">
+                      <span>Completed Orders</span>
+                      <strong>{currentUserOrderCount}</strong>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="user-auth-submit-btn"
+                      onClick={() => {
+                        setShowRewardModal(false);
+                        scrollToSection(null, catchOfTheDayProducts.length > 0 ? "todays-special" : "category-showcase");
+                      }}
+                    >
+                      Order Fresh Catch →
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="hero-reward-tracker">
+                      <p className="hero-reward-status-text">
+                        Every <strong>{rewardInterval}th order</strong> earns a surprise reward. Sign in with your phone number to see how many orders you have left!
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="user-auth-submit-btn"
+                      onClick={() => {
+                        setShowRewardModal(false);
+                        setAuthError(null);
+                        setShowAuthModal(true);
+                      }}
+                    >
+                      Login / Sign Up to Track Rewards →
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ===== MOBILE BOTTOM NAVIGATION BAR ===== */}
-      {!showIntro && !cartOpen && !selectedItemModal && !showAuthModal && !orderSuccess && (
+      {!showIntro && !cartOpen && !selectedItemModal && !showAuthModal && !showRewardModal && !orderSuccess && (
         <MobileBottomNav
           activeTab={activeBottomTab}
           categoryOpen={activeNavMenu === "category"}
