@@ -44,8 +44,17 @@ export async function POST(req: Request) {
 
     const result =
       mode === 'signup'
-        ? await d1DbService.registerUser(String(phone), String(password), name ? String(name) : undefined, address ? String(address) : undefined)
-        : await d1DbService.loginUser(String(phone), String(password));
+        ? await d1DbService.registerUser(
+            String(phone),
+            String(password),
+            name ? String(name) : undefined,
+            typeof address === 'string' ? address : undefined
+          )
+        : await d1DbService.loginUser(
+            String(phone),
+            String(password),
+            typeof address === 'string' ? address : undefined
+          );
 
     if (result.error || !result.user) {
       const status = mode === 'signup' && result.error?.includes('already exists') ? 409 : mode === 'login' ? 401 : 400;

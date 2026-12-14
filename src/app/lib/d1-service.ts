@@ -380,19 +380,20 @@ export class D1DataService {
       const id = `usr-${Date.now().toString(36)}`;
       const now = new Date().toISOString();
       const passwordHash = hashPassword(password);
+      const savedAddress = address?.trim() || 'Others / Custom Area';
       await d1
         .prepare(
           `INSERT INTO users (id, phone, password_hash, name, address, order_count, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
         )
-        .bind(id, normPhone, passwordHash, name?.trim() || '', address?.trim() || '', now, now)
+        .bind(id, normPhone, passwordHash, name?.trim() || '', savedAddress, now, now)
         .run();
       return {
         user: {
           id,
           phone: normPhone,
           name: name?.trim() || '',
-          address: address?.trim() || '',
+          address: savedAddress,
           orderCount: 0,
           createdAt: now,
         },
@@ -403,7 +404,7 @@ export class D1DataService {
     }
   }
 
-  async loginUser(phone: string, password: string): Promise<{ user?: UserAccount; error?: string }> {
+  async loginUser(phone: string, password: string, address?: string): Promise<{ user?: UserAccount; error?: string }> {
     const normPhone = normalizePhone(phone);
     if (normPhone.length < 10 || !password) return { error: 'Please enter phone number and password.' };
     const d1 = getD1Binding();
@@ -420,12 +421,26 @@ export class D1DataService {
       if (!row || !verifyPassword(password, row.passwordHash)) {
         return { error: 'Invalid phone number or password.' };
       }
+      const nextAddress =
+        address !== undefined
+          ? address.trim() || 'Others / Custom Area'
+          : row.address && row.address.trim().length > 0
+          ? row.address.trim()
+          : 'Others / Custom Area';
+
+      if (nextAddress !== (row.address || '')) {
+        await d1
+          .prepare(`UPDATE users SET address = ?, updated_at = ? WHERE id = ?`)
+          .bind(nextAddress, new Date().toISOString(), row.id)
+          .run();
+      }
+
       return {
         user: {
           id: row.id,
           phone: row.phone,
           name: row.name || '',
-          address: row.address || '',
+          address: nextAddress,
           orderCount: Number(row.orderCount) || 0,
           createdAt: row.createdAt,
         },

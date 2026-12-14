@@ -404,6 +404,59 @@ interface PlacedOrderRecord {
   whatsappUrl: string;
 }
 
+function resolveUserDeliveryArea(
+  areaText: string | undefined,
+  areas: DeliveryArea[]
+): { area: DeliveryArea; customLocality: string } {
+  const othersArea = areas.find((a) => a.name.toLowerCase().includes("others")) || {
+    name: "Others / Custom Area",
+    distanceKm: 0,
+    fee: 0,
+  };
+  const trimmed = (areaText || "").trim();
+  if (!trimmed) {
+    return { area: othersArea, customLocality: "" };
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower === "others" || lower === "others / custom area") {
+    return { area: othersArea, customLocality: "" };
+  }
+  if (lower.startsWith("others (") && trimmed.endsWith(")")) {
+    const inner = trimmed.slice(8, -1).trim();
+    return {
+      area: {
+        name: inner ? `Others (${inner})` : othersArea.name,
+        distanceKm: 0,
+        fee: 0,
+      },
+      customLocality: inner,
+    };
+  }
+  const exact = areas.find((a) => a.name.toLowerCase() === lower);
+  if (exact) {
+    return { area: exact, customLocality: "" };
+  }
+  const partial = areas.find(
+    (a) =>
+      !a.name.toLowerCase().includes("others") &&
+      (a.name.toLowerCase().includes(lower) || lower.includes(a.name.toLowerCase()))
+  );
+  if (partial) {
+    return { area: partial, customLocality: "" };
+  }
+  return {
+    area: { name: `Others (${trimmed})`, distanceKm: 0, fee: 0 },
+    customLocality: trimmed,
+  };
+}
+
+const DEFAULT_OTHERS_AREA: DeliveryArea =
+  DELIVERY_AREAS.find((a) => a.name.toLowerCase().includes("others")) || {
+    name: "Others / Custom Area",
+    distanceKm: 0,
+    fee: 0,
+  };
+
 // ===== Main Page Component =====
 export default function HomePage() {
   // ----- State -----
@@ -413,7 +466,7 @@ export default function HomePage() {
   const [cartOpen, setCartOpen] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [deliveryAreas, setDeliveryAreas] = useState<DeliveryArea[]>(DELIVERY_AREAS);
-  const [selectedArea, setSelectedArea] = useState<DeliveryArea>(DELIVERY_AREAS[0]);
+  const [selectedArea, setSelectedArea] = useState<DeliveryArea>(DEFAULT_OTHERS_AREA);
   const [areaSearchTerm, setAreaSearchTerm] = useState("");
   const [isAreaDropdownOpen, setIsAreaDropdownOpen] = useState(false);
   const [customAreaName, setCustomAreaName] = useState("");
@@ -522,6 +575,8 @@ export default function HomePage() {
   const [authPhone, setAuthPhone] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authName, setAuthName] = useState("");
+  const [authArea, setAuthArea] = useState("");
+  const [authCustomArea, setAuthCustomArea] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [pendingCheckoutAfterAuth, setPendingCheckoutAfterAuth] = useState(false);
@@ -546,9 +601,14 @@ export default function HomePage() {
         if (active) {
           setCurrentUser(parsed.user);
           setUserAuthToken(parsed.token || null);
-          setCustomerPhone((prev) => prev || parsed.user?.phone || "");
+          setCustomerPhone(parsed.user?.phone || "");
           setCustomerName((prev) => prev || parsed.user?.name || "");
-          setDeliveryAddress((prev) => prev || parsed.user?.address || "");
+          const resolved = resolveUserDeliveryArea(parsed.user.address, DELIVERY_AREAS);
+          setSelectedArea(resolved.area);
+          setCustomAreaName(resolved.customLocality);
+          if (parsed.user.address && !parsed.user.address.toLowerCase().includes("others")) {
+            setDeliveryAddress((prev) => prev || parsed.user?.address || "");
+          }
         }
         const headers: Record<string, string> = {};
         if (parsed.token) headers.Authorization = `Bearer ${parsed.token}`;
@@ -561,6 +621,9 @@ export default function HomePage() {
           const data = await res.json();
           if (data.authenticated && data.user && active) {
             setCurrentUser(data.user);
+            const resolvedFresh = resolveUserDeliveryArea(data.user.address, DELIVERY_AREAS);
+            setSelectedArea(resolvedFresh.area);
+            setCustomAreaName(resolvedFresh.customLocality);
             localStorage.setItem("bella_ciao_user", JSON.stringify({ user: data.user, token: parsed.token }));
           }
         }
@@ -770,6 +833,18 @@ export default function HomePage() {
             ? dataZones.areas
             : [...dataZones.areas, { name: "Others / Custom Area", distanceKm: 0, fee: 0 }];
           setDeliveryAreas(areasWithOthers);
+          setSelectedArea((prev) => {
+            if (prev.name.toLowerCase() === "others / custom area") {
+              return areasWithOthers.find((a: DeliveryArea) => a.name.toLowerCase().includes("others")) || prev;
+            }
+            const rawName = prev.name.toLowerCase().startsWith("others (") && prev.name.endsWith(")")
+              ? prev.name.slice(8, -1).trim()
+              : prev.name;
+            const matched = areasWithOthers.find(
+              (a: DeliveryArea) => a.name.toLowerCase() === rawName.toLowerCase()
+            );
+            return matched || prev;
+          });
         }
         if (dataZones.config) {
           setPricingConfig(dataZones.config);
@@ -1416,11 +1491,18 @@ export default function HomePage() {
     setAuthError(null);
     setAuthSubmitting(true);
     try {
+      const chosenAreaText =
+        authArea === "__custom__"
+          ? authCustomArea.trim()
+            ? `Others (${authCustomArea.trim()})`
+            : "Others / Custom Area"
+          : authArea.trim() || "Others / Custom Area";
       const payload = {
         mode: authMode,
         phone: authPhone.trim(),
         password: authPassword,
         name: authMode === "signup" ? authName.trim() : undefined,
+        address: chosenAreaText,
       };
       let res = await fetch(`${API_BASE}/api/user-auth`, {
         method: "POST",
@@ -1443,12 +1525,20 @@ export default function HomePage() {
         setAuthError(data.error || "Authentication failed.");
         return;
       }
-      const loggedUser: UserAccount = data.user;
+      const loggedUser: UserAccount = {
+        ...data.user,
+        address: data.user.address || chosenAreaText,
+      };
+      const resolvedArea = resolveUserDeliveryArea(loggedUser.address, deliveryAreas);
       setCurrentUser(loggedUser);
       setUserAuthToken(data.token || null);
       setCustomerPhone(loggedUser.phone);
       if (loggedUser.name && !customerName) setCustomerName(loggedUser.name);
-      if (loggedUser.address && !deliveryAddress) setDeliveryAddress(loggedUser.address);
+      setSelectedArea(resolvedArea.area);
+      setCustomAreaName(resolvedArea.customLocality);
+      if (loggedUser.address && !loggedUser.address.toLowerCase().includes("others") && !deliveryAddress) {
+        setDeliveryAddress(loggedUser.address);
+      }
       try {
         localStorage.setItem("bella_ciao_user", JSON.stringify({ user: loggedUser, token: data.token }));
       } catch {
@@ -1475,6 +1565,11 @@ export default function HomePage() {
   const handleUserLogout = async () => {
     setCurrentUser(null);
     setUserAuthToken(null);
+    setCustomerPhone("");
+    setSelectedArea(DEFAULT_OTHERS_AREA);
+    setCustomAreaName("");
+    setAuthArea("");
+    setAuthCustomArea("");
     try {
       localStorage.removeItem("bella_ciao_user");
     } catch {
@@ -1572,9 +1667,22 @@ export default function HomePage() {
   );
 
   const navCityDisplay =
-    selectedArea.name === "Visakhapatnam Fishing Harbour (Base)"
+    selectedArea.name === "Others / Custom Area"
+      ? "Others"
+      : selectedArea.name.toLowerCase().startsWith("others (") && selectedArea.name.endsWith(")")
+      ? selectedArea.name.slice(8, -1).trim() || "Others"
+      : selectedArea.name === "Visakhapatnam Fishing Harbour (Base)"
       ? "Visakhapatnam"
-      : selectedArea.name.replace(/\s*\(.*?\)\s*/g, "").trim() || "Visakhapatnam";
+      : selectedArea.name.replace(/\s*\(.*?\)\s*/g, "").trim() || "Others";
+
+  const rawUserPhone = (currentUser?.phone || customerPhone || "").trim();
+  const userPhoneDigits = rawUserPhone.replace(/\D/g, "");
+  const displayUserPhone =
+    userPhoneDigits.length === 10
+      ? `+91 ${userPhoneDigits.slice(0, 5)} ${userPhoneDigits.slice(5)}`
+      : userPhoneDigits.length === 12 && userPhoneDigits.startsWith("91")
+      ? `+91 ${userPhoneDigits.slice(2, 7)} ${userPhoneDigits.slice(7)}`
+      : rawUserPhone || "Sign in for phone";
 
   const trimmedSearch = navSearchQuery.trim().toLowerCase();
 
@@ -1744,7 +1852,7 @@ export default function HomePage() {
                         <polyline points="6 9 12 15 18 9" />
                       </svg>
                     </span>
-                    <span className="nav-location-phone">+91 90326 28352</span>
+                    <span className="nav-location-phone">{displayUserPhone}</span>
                   </span>
                 </button>
 
@@ -3493,6 +3601,10 @@ export default function HomePage() {
                   </div>
                 ) : null}
                 <div className="user-auth-profile-row">
+                  <span>Delivery Area</span>
+                  <strong>{currentUser.address || "Others / Custom Area"}</strong>
+                </div>
+                <div className="user-auth-profile-row">
                   <span>Placed Orders</span>
                   <strong>{currentUser.orderCount}</strong>
                 </div>
@@ -3583,6 +3695,44 @@ export default function HomePage() {
                       onChange={(e) => setAuthPassword(e.target.value)}
                     />
                   </div>
+
+                  <div className="form-group">
+                    <label htmlFor="auth-area">Delivery Area (Optional)</label>
+                    <select
+                      id="auth-area"
+                      value={authArea}
+                      onChange={(e) => {
+                        setAuthArea(e.target.value);
+                        if (e.target.value !== "__custom__") {
+                          setAuthCustomArea("");
+                        }
+                      }}
+                    >
+                      <option value="">Not specified — use Others</option>
+                      {deliveryAreas
+                        .filter((a) => !a.name.toLowerCase().includes("others"))
+                        .map((area) => (
+                          <option key={area.name} value={area.name}>
+                            {area.name}
+                            {area.fee > 0 ? ` (${formatINR(area.fee)})` : ""}
+                          </option>
+                        ))}
+                      <option value="__custom__">Others / Enter Custom Area</option>
+                    </select>
+                  </div>
+
+                  {authArea === "__custom__" && (
+                    <div className="form-group">
+                      <label htmlFor="auth-custom-area">Custom Area Name</label>
+                      <input
+                        id="auth-custom-area"
+                        type="text"
+                        placeholder="Enter area / locality (leave blank for Others)"
+                        value={authCustomArea}
+                        onChange={(e) => setAuthCustomArea(e.target.value)}
+                      />
+                    </div>
+                  )}
 
                   {authError && <p className="user-auth-error">{authError}</p>}
 
@@ -3965,6 +4115,10 @@ export default function HomePage() {
                   </div>
                 ) : null}
                 <div className="user-auth-profile-row">
+                  <span>Delivery Area</span>
+                  <strong>{currentUser.address || "Others / Custom Area"}</strong>
+                </div>
+                <div className="user-auth-profile-row">
                   <span>Placed Orders</span>
                   <strong>{currentUser.orderCount}</strong>
                 </div>
@@ -4055,6 +4209,44 @@ export default function HomePage() {
                       onChange={(e) => setAuthPassword(e.target.value)}
                     />
                   </div>
+
+                  <div className="form-group">
+                    <label htmlFor="auth-area">Delivery Area (Optional)</label>
+                    <select
+                      id="auth-area"
+                      value={authArea}
+                      onChange={(e) => {
+                        setAuthArea(e.target.value);
+                        if (e.target.value !== "__custom__") {
+                          setAuthCustomArea("");
+                        }
+                      }}
+                    >
+                      <option value="">Not specified — use Others</option>
+                      {deliveryAreas
+                        .filter((a) => !a.name.toLowerCase().includes("others"))
+                        .map((area) => (
+                          <option key={area.name} value={area.name}>
+                            {area.name}
+                            {area.fee > 0 ? ` (${formatINR(area.fee)})` : ""}
+                          </option>
+                        ))}
+                      <option value="__custom__">Others / Enter Custom Area</option>
+                    </select>
+                  </div>
+
+                  {authArea === "__custom__" && (
+                    <div className="form-group">
+                      <label htmlFor="auth-custom-area">Custom Area Name</label>
+                      <input
+                        id="auth-custom-area"
+                        type="text"
+                        placeholder="Enter area / locality (leave blank for Others)"
+                        value={authCustomArea}
+                        onChange={(e) => setAuthCustomArea(e.target.value)}
+                      />
+                    </div>
+                  )}
 
                   {authError && <p className="user-auth-error">{authError}</p>}
 
