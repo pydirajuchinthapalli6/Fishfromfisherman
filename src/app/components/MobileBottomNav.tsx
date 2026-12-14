@@ -41,7 +41,7 @@ export default function MobileBottomNav({
           viewBox="0 0 24 24"
           fill={isActive ? "currentColor" : "none"}
           stroke="currentColor"
-          strokeWidth={isActive ? "1.9" : "1.8"}
+          strokeWidth={isActive ? "1.8" : "1.75"}
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
@@ -61,14 +61,15 @@ export default function MobileBottomNav({
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth={isActive ? "2.1" : "1.8"}
+          strokeWidth={isActive ? "2" : "1.75"}
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <path d="M6 7h12l1.2 12.5a1.5 1.5 0 0 1-1.5 1.5H6.3a1.5 1.5 0 0 1-1.5-1.5L6 7z" />
-          <path d="M9 7V5.5a3 3 0 0 1 6 0V7" />
-          <path d="M9.5 12.5c1.5 1.4 3.5 1.4 5 0" />
+          <path d="M5 10l2-5h10l2 5" />
+          <path d="M4 10h16l-1.4 9.2a1.6 1.6 0 0 1-1.6 1.3H7a1.6 1.6 0 0 1-1.6-1.3L4 10z" />
+          <path d="M9.5 14v3" />
+          <path d="M14.5 14v3" />
         </svg>
       ),
     },
@@ -84,7 +85,7 @@ export default function MobileBottomNav({
           viewBox="0 0 24 24"
           fill={isActive ? "currentColor" : "none"}
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
@@ -107,7 +108,7 @@ export default function MobileBottomNav({
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth={isActive ? "2.1" : "1.8"}
+          strokeWidth={isActive ? "2" : "1.75"}
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"

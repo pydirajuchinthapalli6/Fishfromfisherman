@@ -913,7 +913,9 @@ export default function HomePage() {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 50);
 
-      const probeY = 180;
+      const navbarEl = document.getElementById("navbar");
+      const navHeight = navbarEl ? navbarEl.getBoundingClientRect().height : 72;
+      const probeY = navHeight + 80;
       const deliveryEl = document.getElementById("delivery");
       const categoryEl = document.getElementById("category-showcase");
       const productsEl = document.getElementById("todays-special");
@@ -1594,7 +1596,8 @@ export default function HomePage() {
       const target = document.getElementById(id);
       if (!target) return;
 
-      const navHeight = 72;
+      const navbarEl = document.getElementById("navbar");
+      const navHeight = navbarEl ? navbarEl.getBoundingClientRect().height : 72;
       const targetPosition = target.getBoundingClientRect().top + window.scrollY - navHeight - 10;
       window.scrollTo({
         top: Math.max(0, targetPosition),
@@ -2162,6 +2165,14 @@ export default function HomePage() {
             <div className="mega-dropdown-right">
               <div className="mega-right-header">
                 <h4>{selectedMegaCategoryObj.label}</h4>
+                <button
+                  type="button"
+                  className="mega-close-mobile"
+                  onClick={() => setActiveNavMenu(null)}
+                  aria-label="Close categories menu"
+                >
+                  ✕
+                </button>
               </div>
 
               <div className="mega-subitems-list">
