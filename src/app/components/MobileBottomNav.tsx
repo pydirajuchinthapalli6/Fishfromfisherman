@@ -1,0 +1,145 @@
+"use client";
+
+import React from "react";
+
+export type MobileBottomNavTab = "home" | "products" | "category" | "delivery";
+
+interface MobileBottomNavProps {
+  activeTab: MobileBottomNavTab;
+  categoryOpen?: boolean;
+  onSelectHome: () => void;
+  onSelectProducts: () => void;
+  onSelectCategory: () => void;
+  onSelectDelivery: () => void;
+}
+
+export default function MobileBottomNav({
+  activeTab,
+  categoryOpen = false,
+  onSelectHome,
+  onSelectProducts,
+  onSelectCategory,
+  onSelectDelivery,
+}: MobileBottomNavProps) {
+  const effectiveTab: MobileBottomNavTab = categoryOpen ? "category" : activeTab;
+
+  const items: Array<{
+    id: MobileBottomNavTab;
+    label: string;
+    onClick: () => void;
+    ariaExpanded?: boolean;
+    icon: (isActive: boolean) => React.ReactNode;
+  }> = [
+    {
+      id: "home",
+      label: "Home",
+      onClick: onSelectHome,
+      icon: (isActive) => (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill={isActive ? "currentColor" : "none"}
+          stroke="currentColor"
+          strokeWidth={isActive ? "1.9" : "1.8"}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" />
+        </svg>
+      ),
+    },
+    {
+      id: "products",
+      label: "Products",
+      onClick: onSelectProducts,
+      icon: (isActive) => (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={isActive ? "2.1" : "1.8"}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 7h12l1.2 12.5a1.5 1.5 0 0 1-1.5 1.5H6.3a1.5 1.5 0 0 1-1.5-1.5L6 7z" />
+          <path d="M9 7V5.5a3 3 0 0 1 6 0V7" />
+          <path d="M9.5 12.5c1.5 1.4 3.5 1.4 5 0" />
+        </svg>
+      ),
+    },
+    {
+      id: "category",
+      label: "Category",
+      onClick: onSelectCategory,
+      ariaExpanded: categoryOpen,
+      icon: (isActive) => (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill={isActive ? "currentColor" : "none"}
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+          <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+          <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+          <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+        </svg>
+      ),
+    },
+    {
+      id: "delivery",
+      label: "Delivery",
+      onClick: onSelectDelivery,
+      icon: (isActive) => (
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={isActive ? "2.1" : "1.8"}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 6h11v9H3z" />
+          <path d="M14 9h4.2l2.8 3.2V15h-7V9z" />
+          <circle cx="7.5" cy="17.5" r="2" />
+          <circle cx="17.5" cy="17.5" r="2" />
+        </svg>
+      ),
+    },
+  ];
+
+  return (
+    <nav className="mobile-bottom-nav" aria-label="Mobile quick navigation">
+      {items.map((item) => {
+        const isActive = effectiveTab === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`mobile-bottom-nav-item ${isActive ? "active" : ""}`}
+            onClick={item.onClick}
+            aria-current={isActive ? "page" : undefined}
+            aria-expanded={item.ariaExpanded}
+          >
+            <span className="mobile-bottom-nav-indicator" aria-hidden="true" />
+            <span className="mobile-bottom-nav-icon">{item.icon(isActive)}</span>
+            <span className="mobile-bottom-nav-label">{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}

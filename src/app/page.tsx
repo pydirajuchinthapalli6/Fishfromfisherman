@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
+import MobileBottomNav, { MobileBottomNavTab } from "./components/MobileBottomNav";
 import {
   Product,
   CartItem,
@@ -575,7 +576,11 @@ export default function HomePage() {
       if (areaSelectRef.current && !areaSelectRef.current.contains(event.target as Node)) {
         setIsAreaDropdownOpen(false);
       }
-      if (navContainerRef.current && !navContainerRef.current.contains(event.target as Node)) {
+      if (
+        navContainerRef.current &&
+        !navContainerRef.current.contains(event.target as Node) &&
+        !(event.target instanceof Element && event.target.closest(".mobile-bottom-nav"))
+      ) {
         setActiveNavMenu(null);
         setNavLocationOpen(false);
         setNavSearchFocused(false);
@@ -600,6 +605,7 @@ export default function HomePage() {
 
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeBottomTab, setActiveBottomTab] = useState<MobileBottomNavTab>("home");
   const [toast, setToast] = useState<{ message: string; show: boolean }>({ message: "", show: false });
   const [cartBadgeAnimate, setCartBadgeAnimate] = useState(false);
 
@@ -906,8 +912,23 @@ export default function HomePage() {
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 50);
+
+      const probeY = 180;
+      const deliveryEl = document.getElementById("delivery");
+      const categoryEl = document.getElementById("category-showcase");
+      const productsEl = document.getElementById("todays-special");
+
+      if (deliveryEl && deliveryEl.getBoundingClientRect().top <= probeY) {
+        setActiveBottomTab("delivery");
+      } else if (categoryEl && categoryEl.getBoundingClientRect().top <= probeY) {
+        setActiveBottomTab("category");
+      } else if (productsEl && productsEl.getBoundingClientRect().top <= probeY) {
+        setActiveBottomTab("products");
+      } else {
+        setActiveBottomTab("home");
+      }
     };
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -4155,6 +4176,38 @@ export default function HomePage() {
           <span>Powered by the Bay of Bengal 🌊</span>
         </div>
       </footer>
+
+      {/* ===== MOBILE BOTTOM NAVIGATION BAR ===== */}
+      {!showIntro && !cartOpen && !selectedItemModal && !showAuthModal && !orderSuccess && (
+        <MobileBottomNav
+          activeTab={activeBottomTab}
+          categoryOpen={activeNavMenu === "category"}
+          onSelectHome={() => {
+            setActiveBottomTab("home");
+            scrollToSection(null, "hero");
+          }}
+          onSelectProducts={() => {
+            setActiveBottomTab("products");
+            scrollToSection(null, catchOfTheDayProducts.length > 0 ? "todays-special" : "category-showcase");
+          }}
+          onSelectCategory={() => {
+            setMobileMenuOpen(false);
+            setNavLocationOpen(false);
+            setNavSearchFocused(false);
+            setActiveBottomTab("category");
+            if (activeNavMenu === "category") {
+              setActiveNavMenu(null);
+            } else {
+              setActiveNavMenu("category");
+              setActiveMegaCategory(SEAFOOD_CATEGORIES[0].id);
+            }
+          }}
+          onSelectDelivery={() => {
+            setActiveBottomTab("delivery");
+            scrollToSection(null, "delivery");
+          }}
+        />
+      )}
 
       {/* ===== TOAST NOTIFICATION ===== */}
       <div className={`toast ${toast.show ? "show" : ""}`} role="status" aria-live="polite">
