@@ -7,23 +7,19 @@ export type MobileBottomNavTab = "home" | "products" | "category" | "delivery";
 interface MobileBottomNavProps {
   activeTab: MobileBottomNavTab;
   categoryOpen?: boolean;
-  cartCount?: number;
   onSelectHome: () => void;
   onSelectProducts: () => void;
   onSelectCategory: () => void;
   onSelectDelivery: () => void;
-  onOpenCart?: () => void;
 }
 
 export default function MobileBottomNav({
   activeTab,
   categoryOpen = false,
-  cartCount = 0,
   onSelectHome,
   onSelectProducts,
   onSelectCategory,
   onSelectDelivery,
-  onOpenCart,
 }: MobileBottomNavProps) {
   const effectiveTab: MobileBottomNavTab = categoryOpen ? "category" : activeTab;
 
@@ -127,10 +123,7 @@ export default function MobileBottomNav({
   ];
 
   return (
-    <nav
-      className={`mobile-bottom-nav ${cartCount > 0 ? "has-cart" : ""}`}
-      aria-label="Mobile quick navigation"
-    >
+    <nav className="mobile-bottom-nav" aria-label="Mobile quick navigation">
       {items.map((item) => {
         const isActive = effectiveTab === item.id;
         return (
@@ -148,32 +141,6 @@ export default function MobileBottomNav({
           </button>
         );
       })}
-
-      {cartCount > 0 && onOpenCart && (
-        <button
-          type="button"
-          className="mobile-bottom-nav-cart-box"
-          onClick={onOpenCart}
-          aria-label={`View cart with ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="9" cy="21" r="1" />
-            <circle cx="20" cy="21" r="1" />
-            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-          </svg>
-          <span className="mobile-bottom-nav-cart-count">{cartCount > 99 ? "99+" : cartCount}</span>
-        </button>
-      )}
     </nav>
   );
 }

@@ -4112,7 +4112,6 @@ export default function HomePage() {
         <MobileBottomNav
           activeTab={activeBottomTab}
           categoryOpen={activeNavMenu === "category"}
-          cartCount={cart.length}
           onSelectHome={() => {
             setActiveBottomTab("home");
             scrollToSection(null, "hero");
@@ -4136,11 +4135,6 @@ export default function HomePage() {
           onSelectDelivery={() => {
             setActiveBottomTab("delivery");
             scrollToSection(null, "delivery");
-          }}
-          onOpenCart={() => {
-            setActiveNavMenu(null);
-            setMobileMenuOpen(false);
-            setCartOpen(true);
           }}
         />
       )}
